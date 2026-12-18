@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizonte Modas — painel da loja</title>
+<style>
+  :root { --verde:#128c4a; --verde-escuro:#0b6b38; --fundo:#f4f6f4; --cartao:#fff; --texto:#1c2b21; --cinza:#5b6b60; --borda:#dde5dd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--texto); }
+  header { background:var(--verde-escuro); color:#fff; padding:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:1.25rem; }
+  main { max-width:980px; margin:0 auto; padding:16px; }
+  .cartao { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:18px; margin-bottom:16px; }
+  label { display:block; font-size:.85rem; color:var(--cinza); margin:10px 0 4px; }
+  input, textarea, select { width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:8px; font-size:.95rem; font-family:inherit; }
+  .linha { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  button { background:var(--verde); color:#fff; border:0; padding:10px 16px; border-radius:8px; cursor:pointer; font-size:.95rem; }
+  button.secundario { background:#fff; color:var(--verde-escuro); border:1px solid var(--verde); }
+  button.perigo { background:#fff; color:#b3261e; border:1px solid #b3261e; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .abas { display:flex; gap:8px; margin-bottom:16px; }
+  .abas button { background:#fff; color:var(--verde-escuro); border:1px solid var(--verde); }
+  .abas button.ativa { background:var(--verde); color:#fff; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--borda); vertical-align:top; }
+  .acoes { display:flex; gap:6px; flex-wrap:wrap; }
+  .acoes button { padding:6px 10px; font-size:.85rem; }
+  .status { display:inline-block; padding:2px 10px; border-radius:999px; background:#e6f2e9; color:var(--verde-escuro); font-size:.82rem; font-weight:600; }
+  .erro { color:#b3261e; font-size:.92rem; margin-top:10px; }
+  .ok { color:var(--verde-escuro); font-size:.92rem; margin-top:10px; }
+  .cinza { color:var(--cinza); font-size:.88rem; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel da Horizonte Modas</h1>
+  <button class="secundario" id="sair" hidden>Sair</button>
+</header>
+<main>
+  <section class="cartao" id="tela-login">
+    <h2>Entrar</h2>
+    <label for="usuario">Usuário</label>
+    <input id="usuario" autocomplete="username">
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password">
+    <p style="margin-top:14px"><button id="entrar">Entrar</button></p>
+    <p class="erro" id="erro-login" hidden></p>
+    <p class="cinza">Acesso da equipe da loja. Sem as variáveis de administrador
+    configuradas no servidor, o painel responde que a gestão não está configurada.</p>
+  </section>
+
+  <section id="painel" hidden>
+    <nav class="abas">
+      <button id="aba-produtos" class="ativa">Produtos</button>
+      <button id="aba-pedidos">Pedidos</button>
+    </nav>
+
+    <div id="visao-produtos">
+      <section class="cartao">
+        <h2 id="titulo-form-produto">Novo produto</h2>
+        <div class="linha">
+          <div><label for="p-nome">Nome *</label><input id="p-nome"></div>
+          <div><label for="p-categoria">Categoria</label><input id="p-categoria" value="Geral"></div>
+          <div><label for="p-preco">Preço (R$) *</label><input id="p-preco" type="number" min="0" step="0.01"></div>
+          <div><label for="p-estoque">Estoque</label><input id="p-estoque" type="number" min="0" step="1" value="0"></div>
+        </div>
+        <label for="p-descricao">Descrição</label>
+        <textarea id="p-descricao" rows="2"></textarea>
+        <label><input type="checkbox" id="p-ativo" checked style="width:auto"> Ativo no catálogo</label>
+        <p class="acoes" style="margin-top:12px">
+          <button id="salvar-produto">Salvar produto</button>
+          <button class="secundario" id="cancelar-edicao" hidden>Cancelar edição</button>
+        </p>
+        <p class="erro" id="erro-produto" hidden></p>
+        <p class="ok" id="ok-produto" hidden></p>
+      </section>
+      <section class="cartao">
+        <h2>Catálogo</h2>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Ativo</th><th></th></tr></thead>
+          <tbody id="lista-produtos"></tbody>
+        </table></div>
+      </section>
+    </div>
+
+    <div id="visao-pedidos" hidden>
+      <section class="cartao">
+        <h2>Pedidos</h2>
+        <label for="filtro-status">Filtrar por status</label>
+        <select id="filtro-status">
+          <option value="">Todos</option>
+          <option value="novo">Novo</option>
+          <option value="confirmado">Confirmado</option>
+          <option value="entregue">Entregue</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+        <p class="erro" id="erro-pedido" hidden></p>
+        <div style="overflow-x:auto; margin-top:12px"><table>
+          <thead><tr><th>Pedido</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody id="lista-pedidos"></tbody>
+        </table></div>
+      </section>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+let editandoId = null;
+
+const token = () => sessionStorage.getItem("loja_token") || "";
+
+async function api(caminho, opcoes = {}) {
+  const resposta = await fetch(caminho, {
+    ...opcoes,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token(), ...(opcoes.headers || {}) },
+  });
+  if (resposta.status === 401 || resposta.status === 503) {
+    sessionStorage.removeItem("loja_token");
+    mostrarLogin();
+  }
+  const dados = resposta.status === 204 ? null : await resposta.json().catch(() => null);
+  if (!resposta.ok) throw new Error((dados && dados.detail) || "Erro na requisição.");
+  return dados;
+}
+
+function mostrarLogin() {
+  $("tela-login").hidden = false;
+  $("painel").hidden = true;
+  $("sair").hidden = true;
+}
+
+function mostrarPainel() {
+  $("tela-login").hidden = true;
+  $("painel").hidden = false;
+  $("sair").hidden = false;
+  carregarProdutos();
+  carregarPedidos();
+}
+
+$("entrar").onclick = async () => {
+  const erro = $("erro-login");
+  erro.hidden = true;
+  try {
+    const resposta = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("usuario").value.trim(), password: $("senha").value }),
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.detail || "Não foi possível entrar.");
+    sessionStorage.setItem("loja_token", dados.access_token);
+    $("senha").value = "";
+    mostrarPainel();
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  }
+};
+
+$("sair").onclick = () => { sessionStorage.removeItem("loja_token"); mostrarLogin(); };
+
+$("aba-produtos").onclick = () => trocarAba(true);
+$("aba-pedidos").onclick = () => trocarAba(false);
+function trocarAba(produtos) {
+  $("visao-produtos").hidden = !produtos;
+  $("visao-pedidos").hidden = produtos;
+  $("aba-produtos").classList.toggle("ativa", produtos);
+  $("aba-pedidos").classList.toggle("ativa", !produtos);
+  if (!produtos) carregarPedidos();
+}
+
+// -- Produtos -----------------------------------------------------------
+
+function limparFormProduto() {
+  editandoId = null;
+  $("titulo-form-produto").textContent = "Novo produto";
+  $("p-nome").value = ""; $("p-categoria").value = "Geral";
+  $("p-preco").value = ""; $("p-estoque").value = "0";
+  $("p-descricao").value = ""; $("p-ativo").checked = true;
+  $("cancelar-edicao").hidden = true;
+}
+$("cancelar-edicao").onclick = limparFormProduto;
+
+$("salvar-produto").onclick = async () => {
+  const erro = $("erro-produto"), ok = $("ok-produto");
+  erro.hidden = true; ok.hidden = true;
+  const corpo = {
+    name: $("p-nome").value.trim(),
+    category: $("p-categoria").value.trim() || "Geral",
+    price: Number($("p-preco").value),
+    stock: Number($("p-estoque").value),
+    description: $("p-descricao").value.trim(),
+    active: $("p-ativo").checked,
+  };
+  try {
+    if (editandoId) await api("/api/admin/products/" + editandoId, { method: "PUT", body: JSON.stringify(corpo) });
+    else await api("/api/admin/products", { method: "POST", body: JSON.stringify(corpo) });
+    ok.textContent = "Produto salvo.";
+    ok.hidden = false;
+    limparFormProduto();
+    carregarProdutos();
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  }
+};
+
+async function carregarProdutos() {
+  const produtos = await api("/api/admin/products").catch(() => []);
+  const corpo = $("lista-produtos");
+  corpo.replaceChildren();
+  produtos.forEach((p) => {
+    const tr = document.createElement("tr");
+    const celulas = [p.name, p.category, brl(p.price), String(p.stock), p.active ? "Sim" : "Não"];
+    celulas.forEach((texto) => {
+      const td = document.createElement("td");
+      td.textContent = texto;
+      tr.append(td);
+    });
+    const acoes = document.createElement("td");
+    acoes.className = "acoes";
+    const editar = document.createElement("button");
+    editar.className = "secundario"; editar.textContent = "Editar";
+    editar.onclick = () => {
+      editandoId = p.id;
+      $("titulo-form-produto").textContent = "Editar produto #" + p.id;
+      $("p-nome").value = p.name; $("p-categoria").value = p.category;
+      $("p-preco").value = p.price; $("p-estoque").value = p.stock;
+      $("p-descricao").value = p.description; $("p-ativo").checked = p.active;
+      $("cancelar-edicao").hidden = false;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    const excluir = document.createElement("button");
+    excluir.className = "perigo"; excluir.textContent = "Excluir";
+    excluir.onclick = async () => {
+      if (!confirm("Excluir " + p.name + " do catálogo?")) return;
+      await api("/api/admin/products/" + p.id, { method: "DELETE" }).catch((e) => alert(e.message));
+      carregarProdutos();
+    };
+    acoes.append(editar, excluir);
+    tr.append(acoes);
+    corpo.append(tr);
+  });
+}
+
+// -- Pedidos ------------------------------------------------------------
+
+const PROXIMOS = { novo: ["confirmado", "cancelado"], confirmado: ["entregue", "cancelado"], entregue: [], cancelado: [] };
+const ROTULO = { novo: "Novo", confirmado: "Confirmado", entregue: "Entregue", cancelado: "Cancelado" };
+
+$("filtro-status").onchange = carregarPedidos;
+
+async function carregarPedidos() {
+  const filtro = $("filtro-status").value;
+  const pedidos = await api("/api/orders" + (filtro ? "?status=" + filtro : "")).catch(() => []);
+  const corpo = $("lista-pedidos");
+  corpo.replaceChildren();
+  if (pedidos.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 6; td.className = "cinza"; td.textContent = "Nenhum pedido aqui ainda.";
+    tr.append(td); corpo.append(tr);
+    return;
+  }
+  pedidos.forEach((pedido) => {
+    const tr = document.createElement("tr");
+    const id = document.createElement("td");
+    id.textContent = "#" + pedido.id;
+    const cliente = document.createElement("td");
+    cliente.textContent = pedido.customer_name + (pedido.customer_phone ? " · " + pedido.customer_phone : "");
+    if (pedido.notes) {
+      const obs = document.createElement("div");
+      obs.className = "cinza"; obs.textContent = pedido.notes;
+      cliente.append(obs);
+    }
+    const itens = document.createElement("td");
+    itens.textContent = pedido.items.map((i) => `${i.quantity}x ${i.product_name}`).join(", ");
+    const total = document.createElement("td");
+    total.textContent = brl(pedido.total);
+    const statusTd = document.createElement("td");
+    const selo = document.createElement("span");
+    selo.className = "status"; selo.textContent = ROTULO[pedido.status] || pedido.status;
+    statusTd.append(selo);
+    const acoes = document.createElement("td");
+    acoes.className = "acoes";
+    (PROXIMOS[pedido.status] || []).forEach((proximo) => {
+      const botao = document.createElement("button");
+      botao.className = proximo === "cancelado" ? "perigo" : "secundario";
+      botao.textContent = ROTULO[proximo];
+      botao.onclick = async () => {
+        const erro = $("erro-pedido");
+        erro.hidden = true;
+        try {
+          await api("/api/orders/" + pedido.id + "/status", {
+            method: "PATCH", body: JSON.stringify({ status: proximo }),
+          });
+          carregarPedidos();
+          carregarProdutos();
+        } catch (e) {
+          erro.textContent = e.message;
+          erro.hidden = false;
+        }
+      };
+      acoes.append(botao);
+    });
+    tr.append(id, cliente, itens, total, statusTd, acoes);
+    corpo.append(tr);
+  });
+}
+
+if (token()) mostrarPainel();
+</script>
+</body>
+</html>
