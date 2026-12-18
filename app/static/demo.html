@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizonte Modas — catálogo e pedidos</title>
+<style>
+  :root { --verde:#128c4a; --verde-escuro:#0b6b38; --fundo:#f4f6f4; --cartao:#fff; --texto:#1c2b21; --cinza:#5b6b60; --borda:#dde5dd; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--texto); }
+  header { background:var(--verde); color:#fff; padding:20px 16px; }
+  header h1 { margin:0 0 4px; font-size:1.5rem; }
+  header p { margin:0; opacity:.92; font-size:.95rem; }
+  main { max-width:1080px; margin:0 auto; padding:16px; display:grid; grid-template-columns:1fr 320px; gap:16px; align-items:start; }
+  @media (max-width:820px){ main{ grid-template-columns:1fr; } }
+  .busca { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .busca input { flex:1; min-width:200px; padding:10px 12px; border:1px solid var(--borda); border-radius:8px; font-size:1rem; }
+  .categorias { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .chip { border:1px solid var(--verde); background:#fff; color:var(--verde-escuro); padding:6px 14px; border-radius:999px; cursor:pointer; font-size:.9rem; }
+  .chip.ativa { background:var(--verde); color:#fff; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+  .produto { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; }
+  .produto h3 { margin:0; font-size:1rem; }
+  .produto .categoria { color:var(--cinza); font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
+  .produto .descricao { color:var(--cinza); font-size:.9rem; flex:1; }
+  .produto .preco { font-size:1.2rem; font-weight:700; color:var(--verde-escuro); }
+  .produto .estoque { font-size:.85rem; color:var(--cinza); }
+  button.adicionar { background:var(--verde); color:#fff; border:0; padding:10px; border-radius:8px; cursor:pointer; font-size:.95rem; }
+  button.adicionar:disabled { background:#b9c6bb; cursor:not-allowed; }
+  aside { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:16px; position:sticky; top:16px; }
+  aside h2 { margin:0 0 12px; font-size:1.15rem; }
+  .item-carrinho { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--borda); font-size:.92rem; }
+  .qtd { display:flex; align-items:center; gap:6px; }
+  .qtd button { width:26px; height:26px; border-radius:50%; border:1px solid var(--borda); background:#fff; cursor:pointer; }
+  .total { display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; padding:12px 0; }
+  aside label { display:block; font-size:.85rem; color:var(--cinza); margin:10px 0 4px; }
+  aside input, aside textarea { width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:8px; font-size:.95rem; font-family:inherit; }
+  button.fechar { width:100%; margin-top:14px; background:#25d366; color:#06351a; border:0; padding:13px; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; }
+  button.fechar:disabled { background:#cfe8d8; cursor:not-allowed; }
+  .aviso { font-size:.82rem; color:var(--cinza); margin-top:10px; line-height:1.45; }
+  .erro { color:#b3261e; font-size:.9rem; margin-top:10px; }
+  .sucesso { color:var(--verde-escuro); font-size:.92rem; margin-top:10px; }
+  .vazio { color:var(--cinza); padding:24px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="nome-loja">Horizonte Modas</h1>
+  <p>Escolha as peças, monte o carrinho e feche o pedido pelo WhatsApp.</p>
+</header>
+<main>
+  <section>
+    <div class="busca">
+      <input id="busca" type="search" placeholder="Buscar peça… (ex.: calça, vestido)" aria-label="Buscar peça">
+    </div>
+    <div class="categorias" id="categorias"></div>
+    <div class="grade" id="produtos"></div>
+    <p class="vazio" id="sem-resultado" hidden>Nenhuma peça encontrada para essa busca.</p>
+  </section>
+  <aside>
+    <h2>Seu carrinho</h2>
+    <div id="carrinho"><p class="vazio">Carrinho vazio. Adicione peças do catálogo.</p></div>
+    <div class="total"><span>Total</span><span id="total">R$ 0,00</span></div>
+    <label for="nome">Seu nome *</label>
+    <input id="nome" autocomplete="name" placeholder="Como a loja deve te chamar">
+    <label for="telefone">Seu telefone (opcional)</label>
+    <input id="telefone" autocomplete="tel" placeholder="(34) 99999-9999">
+    <label for="obs">Observações (opcional)</label>
+    <textarea id="obs" rows="2" placeholder="Ex.: tamanho M, retirar às 18h…"></textarea>
+    <button class="fechar" id="fechar" disabled>Fechar pedido pelo WhatsApp</button>
+    <p class="erro" id="erro" hidden></p>
+    <p class="sucesso" id="sucesso" hidden></p>
+    <p class="aviso">Demonstração com loja fictícia: o número de WhatsApp é de exemplo e
+    nenhum pagamento é feito por aqui — pagamento e entrega são combinados com a loja,
+    como na venda pelo WhatsApp. Se a página demorar para carregar, é o plano gratuito
+    acordando.</p>
+  </aside>
+</main>
+<script>
+const estado = { produtos: [], categoria: "", busca: "", carrinho: new Map() };
+const $ = (id) => document.getElementById(id);
+const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+async function carregarLoja() {
+  const loja = await (await fetch("/api/store")).json();
+  $("nome-loja").textContent = loja.name;
+  const caixa = $("categorias");
+  caixa.replaceChildren();
+  ["", ...loja.categories].forEach((categoria) => {
+    const chip = document.createElement("button");
+    chip.className = "chip" + (categoria === estado.categoria ? " ativa" : "");
+    chip.textContent = categoria || "Tudo";
+    chip.onclick = () => { estado.categoria = categoria; carregarLoja(); carregarProdutos(); };
+    caixa.append(chip);
+  });
+}
+
+async function carregarProdutos() {
+  const params = new URLSearchParams();
+  if (estado.busca) params.set("search", estado.busca);
+  if (estado.categoria) params.set("category", estado.categoria);
+  estado.produtos = await (await fetch("/api/products?" + params)).json();
+  desenharProdutos();
+}
+
+function desenharProdutos() {
+  const grade = $("produtos");
+  grade.replaceChildren();
+  $("sem-resultado").hidden = estado.produtos.length > 0;
+  estado.produtos.forEach((p) => {
+    const card = document.createElement("article");
+    card.className = "produto";
+    const categoria = document.createElement("span");
+    categoria.className = "categoria"; categoria.textContent = p.category;
+    const nome = document.createElement("h3"); nome.textContent = p.name;
+    const descricao = document.createElement("p");
+    descricao.className = "descricao"; descricao.textContent = p.description;
+    const preco = document.createElement("div");
+    preco.className = "preco"; preco.textContent = brl(p.price);
+    const estoque = document.createElement("div");
+    estoque.className = "estoque";
+    estoque.textContent = p.available ? `${p.stock} em estoque` : "Esgotado no momento";
+    const botao = document.createElement("button");
+    botao.className = "adicionar";
+    botao.textContent = p.available ? "Adicionar ao carrinho" : "Esgotado";
+    botao.disabled = !p.available;
+    botao.onclick = () => {
+      const atual = estado.carrinho.get(p.id)?.quantidade || 0;
+      if (atual >= p.stock) return;
+      estado.carrinho.set(p.id, { produto: p, quantidade: atual + 1 });
+      desenharCarrinho();
+    };
+    card.append(categoria, nome, descricao, preco, estoque, botao);
+    grade.append(card);
+  });
+}
+
+function desenharCarrinho() {
+  const caixa = $("carrinho");
+  caixa.replaceChildren();
+  let total = 0;
+  if (estado.carrinho.size === 0) {
+    const vazio = document.createElement("p");
+    vazio.className = "vazio";
+    vazio.textContent = "Carrinho vazio. Adicione peças do catálogo.";
+    caixa.append(vazio);
+  }
+  estado.carrinho.forEach(({ produto, quantidade }) => {
+    total += produto.price * quantidade;
+    const linha = document.createElement("div");
+    linha.className = "item-carrinho";
+    const rotulo = document.createElement("span");
+    rotulo.textContent = `${produto.name} — ${brl(produto.price * quantidade)}`;
+    const qtd = document.createElement("span");
+    qtd.className = "qtd";
+    const menos = document.createElement("button"); menos.textContent = "−";
+    const numero = document.createElement("span"); numero.textContent = quantidade;
+    const mais = document.createElement("button"); mais.textContent = "+";
+    menos.onclick = () => {
+      if (quantidade <= 1) estado.carrinho.delete(produto.id);
+      else estado.carrinho.set(produto.id, { produto, quantidade: quantidade - 1 });
+      desenharCarrinho();
+    };
+    mais.onclick = () => {
+      if (quantidade < produto.stock)
+        estado.carrinho.set(produto.id, { produto, quantidade: quantidade + 1 });
+      desenharCarrinho();
+    };
+    qtd.append(menos, numero, mais);
+    linha.append(rotulo, qtd);
+    caixa.append(linha);
+  });
+  $("total").textContent = brl(total);
+  $("fechar").disabled = estado.carrinho.size === 0;
+}
+
+$("busca").addEventListener("input", (evento) => {
+  estado.busca = evento.target.value.trim();
+  carregarProdutos();
+});
+
+$("fechar").onclick = async () => {
+  const erro = $("erro"), sucesso = $("sucesso");
+  erro.hidden = true; sucesso.hidden = true;
+  const nome = $("nome").value.trim();
+  if (!nome) { erro.textContent = "Informe seu nome para fechar o pedido."; erro.hidden = false; return; }
+  $("fechar").disabled = true;
+  try {
+    const resposta = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customer_name: nome,
+        customer_phone: $("telefone").value.trim(),
+        notes: $("obs").value.trim(),
+        items: [...estado.carrinho.values()].map(({ produto, quantidade }) => ({
+          product_id: produto.id, quantity: quantidade,
+        })),
+      }),
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.detail || "Não foi possível criar o pedido.");
+    sucesso.textContent = `Pedido #${dados.id} criado (${brl(dados.total)}). Abrindo o WhatsApp da loja…`;
+    sucesso.hidden = false;
+    estado.carrinho.clear();
+    desenharCarrinho();
+    carregarProdutos();
+    window.open(dados.whatsapp_url, "_blank");
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+    $("fechar").disabled = estado.carrinho.size === 0;
+  }
+};
+
+carregarLoja();
+carregarProdutos();
+desenharCarrinho();
+</script>
+</body>
+</html>
