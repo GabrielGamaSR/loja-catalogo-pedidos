@@ -1,0 +1,105 @@
+"""Schemas de entrada e saída da API (preços em reais na borda)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+
+from pydantic import BaseModel, Field, field_validator
+
+
+def to_cents(price: float) -> int:
+    return int(
+        (Decimal(str(price)) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+
+
+def to_reais(cents: int) -> float:
+    return round(cents / 100, 2)
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+
+
+class ProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    description: str = ""
+    price: float = Field(ge=0)
+    category: str = Field(default="Geral", min_length=1, max_length=80)
+    stock: int = Field(default=0, ge=0)
+    active: bool = True
+
+    @field_validator("name", "category")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("campo obrigatório")
+        return value
+
+
+class ProductOut(BaseModel):
+    id: int
+    name: str
+    description: str
+    price: float
+    category: str
+    stock: int
+    active: bool
+    available: bool
+
+
+class OrderItemIn(BaseModel):
+    product_id: int
+    quantity: int = Field(ge=1, le=999)
+
+
+class OrderIn(BaseModel):
+    customer_name: str = Field(min_length=1, max_length=160)
+    customer_phone: str = Field(default="", max_length=40)
+    notes: str = Field(default="", max_length=500)
+    items: list[OrderItemIn] = Field(min_length=1)
+
+    @field_validator("customer_name")
+    @classmethod
+    def _strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("informe o nome do cliente")
+        return value
+
+
+class OrderItemOut(BaseModel):
+    product_id: int | None
+    product_name: str
+    unit_price: float
+    quantity: int
+    subtotal: float
+
+
+class OrderOut(BaseModel):
+    id: int
+    customer_name: str
+    customer_phone: str
+    notes: str
+    status: str
+    total: float
+    items: list[OrderItemOut]
+    created_at: datetime
+
+
+class OrderCreatedOut(OrderOut):
+    whatsapp_message: str
+    whatsapp_url: str
+
+
+class StatusIn(BaseModel):
+    status: str
