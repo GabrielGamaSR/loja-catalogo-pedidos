@@ -20,6 +20,7 @@
   .chip.ativa { background:var(--verde); color:#fff; }
   .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
   .produto { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; }
+  .produto .foto { width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:8px; background:#e8ece8; display:block; }
   .produto h3 { margin:0; font-size:1rem; }
   .produto .categoria { color:var(--cinza); font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
   .produto .descricao { color:var(--cinza); font-size:.9rem; flex:1; }
@@ -110,6 +111,15 @@ function desenharProdutos() {
   estado.produtos.forEach((p) => {
     const card = document.createElement("article");
     card.className = "produto";
+    if (p.image_url) {
+      const foto = document.createElement("img");
+      foto.className = "foto";
+      foto.src = p.image_url;
+      foto.alt = p.name;
+      foto.loading = "lazy";
+      foto.onerror = () => foto.remove();
+      card.append(foto);
+    }
     const categoria = document.createElement("span");
     categoria.className = "categoria"; categoria.textContent = p.category;
     const nome = document.createElement("h3"); nome.textContent = p.name;

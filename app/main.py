@@ -19,7 +19,8 @@ from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import select
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from . import auth
@@ -68,6 +69,7 @@ def product_out(product: Product) -> ProductOut:
         description=product.description,
         price=to_reais(product.price_cents),
         category=product.category,
+        image_url=product.image_url or "",
         stock=product.stock,
         active=product.active,
         available=product.active and product.stock > 0,
@@ -120,6 +122,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
     session_factory = make_session_factory(database_url)
     engine = session_factory.kw["bind"]
     Base.metadata.create_all(engine)
+    # Banco criado antes do campo de foto: adiciona a coluna sem apagar nada.
+    colunas = {c["name"] for c in inspect(engine).get_columns("products")}
+    if "image_url" not in colunas:
+        with engine.begin() as conexao:
+            conexao.execute(
+                text("ALTER TABLE products ADD COLUMN image_url VARCHAR(500) DEFAULT ''")
+            )
     with session_factory() as db:
         seed_demo_products(db)
 
@@ -138,6 +147,9 @@ def create_app(database_url: str | None = None) -> FastAPI:
             yield db
 
     app.dependency_overrides[get_db] = db_session
+
+    # Fotos dos produtos e demais arquivos estáticos.
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     # -- Páginas e saúde -------------------------------------------------
 
@@ -309,6 +321,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
             description=payload.description.strip(),
             price_cents=to_cents(payload.price),
             category=payload.category,
+            image_url=payload.image_url,
             stock=payload.stock,
             active=payload.active,
         )
@@ -332,6 +345,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
         product.description = payload.description.strip()
         product.price_cents = to_cents(payload.price)
         product.category = payload.category
+        product.image_url = payload.image_url
         product.stock = payload.stock
         product.active = payload.active
         db.commit()

@@ -337,3 +337,55 @@ def test_sem_configuracao_503(tmp_path, monkeypatch):
         assert sem_auth.get("/api/orders").status_code == 503
         # O catálogo público continua aberto.
         assert sem_auth.get("/api/products").status_code == 200
+
+
+# -- Fotos dos produtos ------------------------------------------------------
+
+
+def test_catalogo_semeado_tem_foto_e_arquivo_existe(client):
+    produtos = client.get("/api/products").json()
+    assert produtos
+    for produto in produtos:
+        assert produto["image_url"].startswith("/static/produtos/")
+        assert produto["image_url"].endswith(".jpg")
+        foto = client.get(produto["image_url"])
+        assert foto.status_code == 200
+        assert foto.headers["content-type"] == "image/jpeg"
+    # A página da loja exibe a foto no card e o painel edita a URL.
+    assert "image_url" in client.get("/").text
+    assert "p-imagem" in client.get("/admin").text
+
+
+def test_crud_produto_com_foto(client, auth_headers):
+    criado = client.post(
+        "/api/admin/products",
+        json={
+            "name": "Camiseta regata azul",
+            "price": 39.9,
+            "category": "Camisetas",
+            "image_url": "  /static/produtos/camiseta-basica-branca.jpg  ",
+            "stock": 5,
+        },
+        headers=auth_headers,
+    )
+    assert criado.status_code == 201
+    produto = criado.json()
+    assert produto["image_url"] == "/static/produtos/camiseta-basica-branca.jpg"
+
+    atualizado = client.put(
+        f"/api/admin/products/{produto['id']}",
+        json={**produto, "image_url": "https://exemplo.com/foto.jpg"},
+        headers=auth_headers,
+    )
+    assert atualizado.status_code == 200
+    assert atualizado.json()["image_url"] == "https://exemplo.com/foto.jpg"
+    no_catalogo = client.get(f"/api/products/{produto['id']}").json()
+    assert no_catalogo["image_url"] == "https://exemplo.com/foto.jpg"
+
+    sem_foto = client.post(
+        "/api/admin/products",
+        json={"name": "Meia cano alto", "price": 19.9, "stock": 10},
+        headers=auth_headers,
+    )
+    assert sem_foto.status_code == 201
+    assert sem_foto.json()["image_url"] == ""

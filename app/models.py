@@ -36,6 +36,8 @@ class Product(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     price_cents: Mapped[int] = mapped_column(Integer)
     category: Mapped[str] = mapped_column(String(80), default="Geral")
+    # URL ou caminho da foto (ex.: /static/produtos/camiseta.jpg); vazio = sem foto.
+    image_url: Mapped[str] = mapped_column(String(500), default="")
     stock: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

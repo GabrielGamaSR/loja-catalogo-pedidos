@@ -68,6 +68,8 @@
         </div>
         <label for="p-descricao">Descrição</label>
         <textarea id="p-descricao" rows="2"></textarea>
+        <label for="p-imagem">URL da foto</label>
+        <input id="p-imagem" placeholder="/static/produtos/camiseta.jpg ou https://…">
         <label><input type="checkbox" id="p-ativo" checked style="width:auto"> Ativo no catálogo</label>
         <p class="acoes" style="margin-top:12px">
           <button id="salvar-produto">Salvar produto</button>
@@ -179,7 +181,7 @@ function limparFormProduto() {
   $("titulo-form-produto").textContent = "Novo produto";
   $("p-nome").value = ""; $("p-categoria").value = "Geral";
   $("p-preco").value = ""; $("p-estoque").value = "0";
-  $("p-descricao").value = ""; $("p-ativo").checked = true;
+  $("p-descricao").value = ""; $("p-imagem").value = ""; $("p-ativo").checked = true;
   $("cancelar-edicao").hidden = true;
 }
 $("cancelar-edicao").onclick = limparFormProduto;
@@ -193,6 +195,7 @@ $("salvar-produto").onclick = async () => {
     price: Number($("p-preco").value),
     stock: Number($("p-estoque").value),
     description: $("p-descricao").value.trim(),
+    image_url: $("p-imagem").value.trim(),
     active: $("p-ativo").checked,
   };
   try {
@@ -229,7 +232,8 @@ async function carregarProdutos() {
       $("titulo-form-produto").textContent = "Editar produto #" + p.id;
       $("p-nome").value = p.name; $("p-categoria").value = p.category;
       $("p-preco").value = p.price; $("p-estoque").value = p.stock;
-      $("p-descricao").value = p.description; $("p-ativo").checked = p.active;
+      $("p-descricao").value = p.description; $("p-imagem").value = p.image_url || "";
+      $("p-ativo").checked = p.active;
       $("cancelar-edicao").hidden = false;
       window.scrollTo({ top: 0, behavior: "smooth" });
     };

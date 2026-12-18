@@ -23,8 +23,9 @@ pelo WhatsApp.
 
 ## O que funciona hoje
 
-- **Catálogo público** com busca (sem acento: "calca" acha "Calça") e filtro
-  por categoria; produto inativo ou esgotado não pode ser pedido.
+- **Catálogo público** com foto de cada peça, busca (sem acento: "calca" acha
+  "Calça") e filtro por categoria; produto inativo ou esgotado não pode ser
+  pedido.
 - **Página da loja** em `/` e `/demo`: vitrine responsiva em português,
   carrinho no navegador com quantidades, nome/telefone/observações e botão
   de fechar que cria o pedido e abre o WhatsApp com a mensagem montada
@@ -37,8 +38,9 @@ pelo WhatsApp.
   partir de `novo` ou `confirmado` **devolvendo o estoque** (uma única vez;
   `entregue` e `cancelado` são estados finais).
 - **Painel web de gestão em `/admin`**: login da equipe, cadastro/edição/
-  exclusão de produtos (preço, categoria, estoque, ativo) e lista de
-  pedidos com filtro por status e botões de avançar/cancelar.
+  exclusão de produtos (preço, categoria, foto, estoque, ativo) e lista de
+  pedidos com filtro por status e botões de avançar/cancelar. A foto é uma
+  URL editável: caminho local (`/static/produtos/…`) ou endereço externo.
 - **Gestão protegida por JWT**: produtos e pedidos da gestão só com token
   de administrador (login em `POST /api/auth/login`). Sem as variáveis de
   administrador configuradas, a gestão responde `503` — nasce fechada,
@@ -140,6 +142,7 @@ app/
   static/
     demo.html   # página da loja com carrinho
     admin.html  # painel de gestão
+    produtos/   # fotos das peças da demonstração
 tests/
   test_loja.py  # catálogo, pedidos, estoque, status e autenticação
 ```

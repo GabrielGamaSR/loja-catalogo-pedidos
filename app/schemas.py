@@ -34,6 +34,7 @@ class ProductIn(BaseModel):
     description: str = ""
     price: float = Field(ge=0)
     category: str = Field(default="Geral", min_length=1, max_length=80)
+    image_url: str = Field(default="", max_length=500)
     stock: int = Field(default=0, ge=0)
     active: bool = True
 
@@ -45,6 +46,11 @@ class ProductIn(BaseModel):
             raise ValueError("campo obrigatório")
         return value
 
+    @field_validator("image_url")
+    @classmethod
+    def _strip_image_url(cls, value: str) -> str:
+        return value.strip()
+
 
 class ProductOut(BaseModel):
     id: int
@@ -52,6 +58,7 @@ class ProductOut(BaseModel):
     description: str
     price: float
     category: str
+    image_url: str
     stock: int
     active: bool
     available: bool
