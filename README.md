@@ -21,6 +21,12 @@ peças de exemplo, para funcionar de cara. Sem pagamento online: o
 pagamento é combinado com a loja na conversa, como acontece hoje na venda
 pelo WhatsApp.
 
+![Catálogo da Horizonte Modas com fotos e preços](docs/screenshots/catalogo.jpg)
+
+| Carrinho montado, pronto para fechar pelo WhatsApp |
+| --- |
+| ![Carrinho com dois itens e total](docs/screenshots/carrinho.jpg) |
+
 ## O que funciona hoje
 
 - **Catálogo público** com foto de cada peça, busca (sem acento: "calca" acha
