@@ -33,6 +33,10 @@ class ProductIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str = ""
     price: float = Field(ge=0)
+    old_price: float | None = Field(default=None, ge=0)
+    is_new: bool = False
+    featured: bool = False
+    sizes: list[str] = Field(default_factory=list)
     category: str = Field(default="Geral", min_length=1, max_length=80)
     image_url: str = Field(default="", max_length=500)
     stock: int = Field(default=0, ge=0)
@@ -57,6 +61,11 @@ class ProductOut(BaseModel):
     name: str
     description: str
     price: float
+    old_price: float | None
+    discount_percent: int
+    is_new: bool
+    featured: bool
+    sizes: list[str]
     category: str
     image_url: str
     stock: int
@@ -67,12 +76,14 @@ class ProductOut(BaseModel):
 class OrderItemIn(BaseModel):
     product_id: int
     quantity: int = Field(ge=1, le=999)
+    size: str = Field(default="", max_length=20)
 
 
 class OrderIn(BaseModel):
     customer_name: str = Field(min_length=1, max_length=160)
     customer_phone: str = Field(default="", max_length=40)
     notes: str = Field(default="", max_length=500)
+    coupon_code: str = Field(default="", max_length=40)
     items: list[OrderItemIn] = Field(min_length=1)
 
     @field_validator("customer_name")
@@ -87,6 +98,7 @@ class OrderIn(BaseModel):
 class OrderItemOut(BaseModel):
     product_id: int | None
     product_name: str
+    size: str
     unit_price: float
     quantity: int
     subtotal: float
@@ -98,6 +110,10 @@ class OrderOut(BaseModel):
     customer_phone: str
     notes: str
     status: str
+    subtotal: float
+    discount: float
+    shipping: float
+    coupon_code: str
     total: float
     items: list[OrderItemOut]
     created_at: datetime
@@ -110,3 +126,13 @@ class OrderCreatedOut(OrderOut):
 
 class StatusIn(BaseModel):
     status: str
+
+
+class CouponIn(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+
+
+class CouponOut(BaseModel):
+    code: str
+    percent: int
+    description: str
