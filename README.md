@@ -32,10 +32,17 @@ pelo WhatsApp.
 - **Catálogo público** com foto de cada peça, busca (sem acento: "calca" acha
   "Calça") e filtro por categoria; produto inativo ou esgotado não pode ser
   pedido.
-- **Página da loja** em `/` e `/demo`: vitrine responsiva em português,
-  carrinho no navegador com quantidades, nome/telefone/observações e botão
-  de fechar que cria o pedido e abre o WhatsApp com a mensagem montada
-  (itens, quantidades, total e nome do cliente).
+- **Página da loja** em `/` e `/demo`: vitrine responsiva em português com
+  banner de promoções, seção **Em destaque**, selo "novo", preço antigo
+  riscado com % de desconto e animações suaves (cards entrando em cascata,
+  hover com elevação/zoom, item voando para o contador do carrinho; tudo
+  respeitando `prefers-reduced-motion`). Clicar na foto abre o **detalhe do
+  produto** com tamanhos (P/M/G…, acessório é tamanho único) e quantidade;
+  o carrinho separa o mesmo produto por tamanho.
+- **Cupom e frete validados no servidor**: cupom `BEMVINDO10` dá 10% no
+  subtotal; frete fixo de R$ 19,90, **grátis a partir de R$ 199** (valor
+  depois do desconto). Subtotal, desconto, frete e total aparecem no
+  carrinho, no pedido registrado e na mensagem do WhatsApp.
 - **Pedidos com estoque de verdade**: criar o pedido valida o estoque de
   cada item (produto repetido no carrinho soma as quantidades), recusa com
   `409` se faltar e baixa o estoque na hora. Preços são guardados em
@@ -111,7 +118,8 @@ Públicos:
 | `GET /api/store` | Nome da loja, número de WhatsApp e categorias. |
 | `GET /api/products?search=&category=` | Catálogo (só produtos ativos). |
 | `GET /api/products/{id}` | Um produto do catálogo. |
-| `POST /api/orders` | Cria o pedido, baixa o estoque e devolve a mensagem e o link `wa.me` prontos. |
+| `POST /api/coupons/validate` | Valida um cupom e devolve o % de desconto. |
+| `POST /api/orders` | Cria o pedido (aceita `coupon_code` e `size` por item), baixa o estoque e devolve a mensagem e o link `wa.me` prontos. |
 
 Gestão (exigem `Authorization: Bearer <token>`):
 
@@ -131,8 +139,8 @@ Exemplo de pedido:
 ```bash
 curl -X POST http://localhost:8000/api/orders \
   -H "Content-Type: application/json" \
-  -d '{"customer_name": "Maria Silva",
-       "items": [{"product_id": 1, "quantity": 2}]}'
+  -d '{"customer_name": "Maria Silva", "coupon_code": "BEMVINDO10",
+       "items": [{"product_id": 1, "quantity": 2, "size": "M"}]}'
 ```
 
 ## Estrutura
