@@ -70,7 +70,13 @@
         <textarea id="p-descricao" rows="2"></textarea>
         <label for="p-imagem">URL da foto</label>
         <input id="p-imagem" placeholder="/static/produtos/camiseta.jpg ou https://…">
+        <div class="linha">
+          <div><label for="p-preco-antigo">Preço antigo (promoção, opcional)</label><input id="p-preco-antigo" type="number" min="0" step="0.01"></div>
+          <div><label for="p-tamanhos">Tamanhos (separados por vírgula)</label><input id="p-tamanhos" placeholder="P,M,G,GG ou Único"></div>
+        </div>
         <label><input type="checkbox" id="p-ativo" checked style="width:auto"> Ativo no catálogo</label>
+        <label><input type="checkbox" id="p-novo" style="width:auto"> Selo "novo"</label>
+        <label><input type="checkbox" id="p-destaque" style="width:auto"> Em destaque</label>
         <p class="acoes" style="margin-top:12px">
           <button id="salvar-produto">Salvar produto</button>
           <button class="secundario" id="cancelar-edicao" hidden>Cancelar edição</button>
@@ -182,6 +188,8 @@ function limparFormProduto() {
   $("p-nome").value = ""; $("p-categoria").value = "Geral";
   $("p-preco").value = ""; $("p-estoque").value = "0";
   $("p-descricao").value = ""; $("p-imagem").value = ""; $("p-ativo").checked = true;
+  $("p-preco-antigo").value = ""; $("p-tamanhos").value = "";
+  $("p-novo").checked = false; $("p-destaque").checked = false;
   $("cancelar-edicao").hidden = true;
 }
 $("cancelar-edicao").onclick = limparFormProduto;
@@ -196,6 +204,10 @@ $("salvar-produto").onclick = async () => {
     stock: Number($("p-estoque").value),
     description: $("p-descricao").value.trim(),
     image_url: $("p-imagem").value.trim(),
+    old_price: $("p-preco-antigo").value ? Number($("p-preco-antigo").value) : null,
+    sizes: $("p-tamanhos").value.split(",").map((t) => t.trim()).filter(Boolean),
+    is_new: $("p-novo").checked,
+    featured: $("p-destaque").checked,
     active: $("p-ativo").checked,
   };
   try {
@@ -233,6 +245,9 @@ async function carregarProdutos() {
       $("p-nome").value = p.name; $("p-categoria").value = p.category;
       $("p-preco").value = p.price; $("p-estoque").value = p.stock;
       $("p-descricao").value = p.description; $("p-imagem").value = p.image_url || "";
+      $("p-preco-antigo").value = p.old_price ?? "";
+      $("p-tamanhos").value = (p.sizes || []).join(",");
+      $("p-novo").checked = !!p.is_new; $("p-destaque").checked = !!p.featured;
       $("p-ativo").checked = p.active;
       $("cancelar-edicao").hidden = false;
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -281,7 +296,7 @@ async function carregarPedidos() {
       cliente.append(obs);
     }
     const itens = document.createElement("td");
-    itens.textContent = pedido.items.map((i) => `${i.quantity}x ${i.product_name}`).join(", ");
+    itens.textContent = pedido.items.map((i) => `${i.quantity}x ${i.product_name}${i.size ? " (tam. " + i.size + ")" : ""}`).join(", ") + (pedido.coupon_code ? ` · cupom ${pedido.coupon_code}` : "");
     const total = document.createElement("td");
     total.textContent = brl(pedido.total);
     const statusTd = document.createElement("td");
