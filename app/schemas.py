@@ -84,6 +84,9 @@ class OrderIn(BaseModel):
     customer_phone: str = Field(default="", max_length=40)
     notes: str = Field(default="", max_length=500)
     coupon_code: str = Field(default="", max_length=40)
+    # CEP de destino (com ou sem máscara); vazio = frete fixo antigo.
+    # O valor do frete nunca vem do cliente: o servidor recalcula.
+    cep: str = Field(default="", max_length=9)
     items: list[OrderItemIn] = Field(min_length=1)
 
     @field_validator("customer_name")
@@ -114,6 +117,10 @@ class OrderOut(BaseModel):
     discount: float
     shipping: float
     coupon_code: str
+    shipping_cep: str = ""
+    shipping_region: str = ""
+    shipping_days_min: int = 0
+    shipping_days_max: int = 0
     total: float
     items: list[OrderItemOut]
     created_at: datetime
@@ -136,3 +143,25 @@ class CouponOut(BaseModel):
     code: str
     percent: int
     description: str
+
+
+class ShippingQuoteIn(BaseModel):
+    cep: str = Field(min_length=1, max_length=9)
+    # Prévia do carrinho para decidir o frete grátis; no pedido o
+    # servidor recalcula tudo a partir dos itens.
+    subtotal: float = Field(default=0, ge=0)
+    coupon_code: str = Field(default="", max_length=40)
+
+
+class ShippingQuoteOut(BaseModel):
+    cep: str
+    region: str
+    shipping: float
+    # Preço da tabela da região, mesmo quando o frete sai grátis:
+    # a página usa para recalcular se o carrinho mudar.
+    region_shipping: float
+    free_shipping: bool
+    delivery_days_min: int
+    delivery_days_max: int
+    free_shipping_min: float
+    missing_for_free: float

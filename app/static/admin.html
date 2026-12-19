@@ -296,7 +296,7 @@ async function carregarPedidos() {
       cliente.append(obs);
     }
     const itens = document.createElement("td");
-    itens.textContent = pedido.items.map((i) => `${i.quantity}x ${i.product_name}${i.size ? " (tam. " + i.size + ")" : ""}`).join(", ") + (pedido.coupon_code ? ` · cupom ${pedido.coupon_code}` : "");
+    itens.textContent = pedido.items.map((i) => `${i.quantity}x ${i.product_name}${i.size ? " (tam. " + i.size + ")" : ""}`).join(", ") + (pedido.coupon_code ? ` · cupom ${pedido.coupon_code}` : "") + (pedido.shipping_cep ? ` · CEP ${pedido.shipping_cep} (frete ${brl(pedido.shipping)}, ${pedido.shipping_days_min}–${pedido.shipping_days_max} dias úteis)` : "");
     const total = document.createElement("td");
     total.textContent = brl(pedido.total);
     const statusTd = document.createElement("td");

@@ -500,3 +500,118 @@ def test_banners_do_carrossel_servidos(client):
         imagem = client.get(f"/static/banners/{nome}")
         assert imagem.status_code == 200
         assert imagem.headers["content-type"].startswith("image/jpeg")
+
+
+# -- Frete por CEP ----------------------------------------------------------
+
+
+def test_cotacao_frete_por_regiao(client):
+    casos = [
+        ("01310-100", 14.90, 1, 2),   # SP capital
+        ("38440-264", 16.90, 2, 3),   # MG
+        ("20040-020", 19.90, 2, 4),   # RJ/ES
+        ("69005-070", 34.90, 5, 10),  # Norte
+        ("90010-150", 23.90, 3, 6),   # RS
+    ]
+    for cep, frete, minimo, maximo in casos:
+        resposta = client.post(
+            "/api/shipping/quote", json={"cep": cep, "subtotal": 100.0}
+        )
+        assert resposta.status_code == 200, cep
+        cotacao = resposta.json()
+        assert cotacao["cep"] == cep
+        assert cotacao["shipping"] == frete
+        assert cotacao["region_shipping"] == frete
+        assert cotacao["free_shipping"] is False
+        assert cotacao["delivery_days_min"] == minimo
+        assert cotacao["delivery_days_max"] == maximo
+        assert cotacao["missing_for_free"] == 99.0
+    # Sem máscara também funciona e volta formatado.
+    sem_mascara = client.post(
+        "/api/shipping/quote", json={"cep": "38440264", "subtotal": 100.0}
+    ).json()
+    assert sem_mascara["cep"] == "38440-264"
+    assert "Minas Gerais" in sem_mascara["region"]
+
+
+def test_cotacao_frete_gratis_acima_de_199(client):
+    cotacao = client.post(
+        "/api/shipping/quote", json={"cep": "69005-070", "subtotal": 250.0}
+    ).json()
+    assert cotacao["shipping"] == 0
+    assert cotacao["free_shipping"] is True
+    # Preço da região continua visível para recalcular se o carrinho mudar.
+    assert cotacao["region_shipping"] == 34.90
+    assert cotacao["missing_for_free"] == 0
+    # Cupom derruba para baixo do limite: frete volta a ser cobrado.
+    com_cupom = client.post(
+        "/api/shipping/quote",
+        json={"cep": "01310-100", "subtotal": 210.0, "coupon_code": "BEMVINDO10"},
+    ).json()
+    assert com_cupom["free_shipping"] is False  # 210 - 21 = 189 < 199
+    assert com_cupom["shipping"] == 14.90
+
+
+def test_cep_invalido_422(client):
+    for cep in ("123", "abcdefgh", "00000-000", "38440-26"):
+        resposta = client.post(
+            "/api/shipping/quote", json={"cep": cep, "subtotal": 100.0}
+        )
+        assert resposta.status_code == 422, cep
+        assert "CEP inválido" in resposta.json()["detail"]
+    camiseta = primeiro_produto(client)
+    pedido = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Maria",
+            "cep": "123",
+            "items": [{"product_id": camiseta["id"], "quantity": 1}],
+        },
+    )
+    assert pedido.status_code == 422
+    # CEP inválido não baixa estoque.
+    depois = client.get(f"/api/products/{camiseta['id']}").json()
+    assert depois["stock"] == camiseta["stock"]
+
+
+def test_pedido_com_frete_calculado_por_cep(client, auth_headers):
+    camiseta = primeiro_produto(client)  # R$ 49,90
+    resposta = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Maria",
+            "cep": "69005070",  # Norte: R$ 34,90, 5 a 10 dias úteis
+            "items": [{"product_id": camiseta["id"], "quantity": 1, "size": "M"}],
+        },
+    )
+    assert resposta.status_code == 201
+    pedido = resposta.json()
+    assert pedido["shipping"] == 34.90
+    assert pedido["shipping_cep"] == "69005-070"
+    assert pedido["shipping_days_min"] == 5
+    assert pedido["shipping_days_max"] == 10
+    assert pedido["total"] == round(49.90 + 34.90, 2)
+    assert "Frete: R$ 34,90 (CEP 69005-070, prazo de 5 a 10 dias úteis)" in (
+        pedido["whatsapp_message"]
+    )
+    # Gestão enxerga o destino do frete.
+    detalhe = client.get(f"/api/orders/{pedido['id']}", headers=auth_headers).json()
+    assert detalhe["shipping_cep"] == "69005-070"
+    assert "Norte" in detalhe["shipping_region"]
+
+
+def test_pedido_frete_gratis_com_cep(client):
+    jaqueta = primeiro_produto(client, "jaqueta")  # R$ 199,90
+    pedido = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Maria",
+            "cep": "38440-264",
+            "items": [{"product_id": jaqueta["id"], "quantity": 1, "size": "M"}],
+        },
+    ).json()
+    assert pedido["shipping"] == 0
+    assert pedido["total"] == 199.90
+    assert "Frete: grátis (CEP 38440-264, prazo de 2 a 3 dias úteis)" in (
+        pedido["whatsapp_message"]
+    )

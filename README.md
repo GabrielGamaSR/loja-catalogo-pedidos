@@ -42,9 +42,15 @@ pelo WhatsApp.
   produto** com tamanhos (P/M/G…, acessório é tamanho único) e quantidade;
   o carrinho separa o mesmo produto por tamanho.
 - **Cupom e frete validados no servidor**: cupom `BEMVINDO10` dá 10% no
-  subtotal; frete fixo de R$ 19,90, **grátis a partir de R$ 199** (valor
-  depois do desconto). Subtotal, desconto, frete e total aparecem no
-  carrinho, no pedido registrado e na mensagem do WhatsApp.
+  subtotal. O carrinho tem **calculadora de frete por CEP**: campo com
+  máscara e botão "Calcular frete" cotam no servidor (`POST
+  /api/shipping/quote`) por uma tabela fictícia de região (primeiro dígito
+  do CEP, de R$ 14,90 em SP capital a R$ 34,90 no Norte) com **prazo em
+  dias úteis**; **grátis a partir de R$ 199** depois do desconto, com selo
+  no carrinho. Mudou o carrinho ou o cupom, o frete recalcula. Sem CEP,
+  vale o frete fixo de R$ 19,90. O pedido recalcula o frete no servidor
+  (o cliente nunca manda o valor) e guarda CEP, região e prazo, que vão
+  também na mensagem do WhatsApp e no painel.
 - **Pedidos com estoque de verdade**: criar o pedido valida o estoque de
   cada item (produto repetido no carrinho soma as quantidades), recusa com
   `409` se faltar e baixa o estoque na hora. Preços são guardados em
@@ -121,7 +127,8 @@ Públicos:
 | `GET /api/products?search=&category=` | Catálogo (só produtos ativos). |
 | `GET /api/products/{id}` | Um produto do catálogo. |
 | `POST /api/coupons/validate` | Valida um cupom e devolve o % de desconto. |
-| `POST /api/orders` | Cria o pedido (aceita `coupon_code` e `size` por item), baixa o estoque e devolve a mensagem e o link `wa.me` prontos. |
+| `POST /api/shipping/quote` | Cota o frete pelo CEP (`cep`, `subtotal`, `coupon_code`): região, valor, prazo em dias úteis e quanto falta para frete grátis. CEP inválido responde `422`. |
+| `POST /api/orders` | Cria o pedido (aceita `coupon_code`, `cep` e `size` por item; o frete é recalculado no servidor), baixa o estoque e devolve a mensagem e o link `wa.me` prontos. |
 
 Gestão (exigem `Authorization: Bearer <token>`):
 
@@ -176,10 +183,11 @@ permanente.
 
 ## Limitações honestas
 
-- **Sem pagamento online** (Pix/cartão) e sem cálculo de frete: pagamento
-  e entrega são combinados na conversa do WhatsApp, que é o fluxo que a
-  loja pequena já usa. Integrar um meio de pagamento é o passo seguinte
-  natural.
+- **Sem pagamento online** (Pix/cartão): pagamento é combinado na conversa
+  do WhatsApp, que é o fluxo que a loja pequena já usa. O frete por CEP
+  usa uma **tabela fictícia por região** (demonstração) — uma loja real
+  ligaria a tabela da transportadora ou dos Correios. Integrar um meio de
+  pagamento é o passo seguinte natural.
 - **O pedido nasce antes da conversa**: se o cliente fechar o WhatsApp
   sem enviar a mensagem, o pedido fica registrado como `novo` e o estoque
   baixado até a loja cancelar no painel. É o preço de garantir o estoque;

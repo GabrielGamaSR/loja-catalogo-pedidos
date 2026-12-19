@@ -36,6 +36,8 @@ from .schemas import (
     OrderOut,
     ProductIn,
     ProductOut,
+    ShippingQuoteIn,
+    ShippingQuoteOut,
     StatusIn,
     TokenOut,
     to_cents,
@@ -49,20 +51,81 @@ DEFAULT_WHATSAPP_NUMBER = "5511999999999"  # fictício, só para a demo
 # Promoções da loja (validadas no servidor; o front só mostra a prévia).
 COUPONS = {"BEMVINDO10": 10}  # código -> % de desconto no subtotal
 FREE_SHIPPING_MIN_CENTS = 19900  # frete grátis a partir de R$ 199,00
-SHIPPING_CENTS = 1990  # frete fixo de R$ 19,90 abaixo disso
+SHIPPING_CENTS = 1990  # frete fixo de R$ 19,90 quando o CEP não é informado
+
+# Tabela de frete fictícia da demonstração, pela região do CEP (primeiro
+# dígito): região, valor em centavos e prazo em dias úteis (mín., máx.).
+# Uma loja real trocaria isto pela tabela da transportadora/Correios.
+SHIPPING_TABLE: dict[str, tuple[str, int, int, int]] = {
+    "0": ("São Paulo (capital e Grande SP)", 1490, 1, 2),
+    "1": ("São Paulo (interior)", 1790, 2, 4),
+    "2": ("Rio de Janeiro e Espírito Santo", 1990, 2, 4),
+    "3": ("Minas Gerais", 1690, 2, 3),
+    "4": ("Bahia e Sergipe", 2490, 3, 6),
+    "5": ("Pernambuco, Alagoas, Paraíba e Rio Grande do Norte", 2790, 4, 7),
+    "6": ("Ceará, Piauí, Maranhão e Norte", 3490, 5, 10),
+    "7": ("Centro-Oeste e Rondônia", 2290, 3, 5),
+    "8": ("Paraná e Santa Catarina", 2190, 3, 5),
+    "9": ("Rio Grande do Sul", 2390, 3, 6),
+}
 
 
 def coupon_percent(code: str) -> int | None:
     return COUPONS.get(code.strip().upper())
 
 
-def price_order(subtotal_cents: int, code: str) -> tuple[int, int, int]:
-    """(desconto, frete, total) em centavos. Frete grátis vale pelo
-    valor depois do desconto do cupom."""
+def normalize_cep(cep: str) -> str | None:
+    """CEP formatado '00000-000' ou None se inválido."""
+    digits = re.sub(r"\D", "", cep or "")
+    if len(digits) != 8 or len(set(digits)) == 1:
+        return None
+    return f"{digits[:5]}-{digits[5:]}"
+
+
+def quote_shipping(cep: str, payable_cents: int) -> dict | None:
+    """Cotação de frete para o CEP; None se o CEP for inválido.
+
+    payable_cents é o valor depois do desconto do cupom: a partir de
+    R$ 199 o frete sai grátis (R$ 0,00), mantendo região e prazo.
+    """
+    formatted = normalize_cep(cep)
+    if formatted is None:
+        return None
+    region, cents, days_min, days_max = SHIPPING_TABLE[formatted[0]]
+    free = payable_cents >= FREE_SHIPPING_MIN_CENTS
+    return {
+        "cep": formatted,
+        "region": region,
+        "shipping_cents": 0 if free else cents,
+        "region_shipping_cents": cents,
+        "free_shipping": free,
+        "delivery_days_min": days_min,
+        "delivery_days_max": days_max,
+        "missing_for_free_cents": max(0, FREE_SHIPPING_MIN_CENTS - payable_cents),
+    }
+
+
+def price_order(
+    subtotal_cents: int, code: str, cep: str = ""
+) -> tuple[int, int, int, dict | None]:
+    """(desconto, frete, total, cotação) em centavos.
+
+    Com CEP, o frete vem da tabela por região; sem CEP, vale o frete
+    fixo antigo. Frete grátis vale pelo valor depois do desconto.
+    Levanta ValueError se o CEP informado for inválido.
+    """
     percent = coupon_percent(code) or 0
     discount = round(subtotal_cents * percent / 100)
-    shipping = 0 if subtotal_cents - discount >= FREE_SHIPPING_MIN_CENTS else SHIPPING_CENTS
-    return discount, shipping, subtotal_cents - discount + shipping
+    payable = subtotal_cents - discount
+    quote = None
+    if cep.strip():
+        quote = quote_shipping(cep, payable)
+        if quote is None:
+            raise ValueError("CEP inválido")
+        shipping = quote["shipping_cents"]
+    else:
+        shipping = 0 if payable >= FREE_SHIPPING_MIN_CENTS else SHIPPING_CENTS
+    return discount, shipping, payable + shipping, quote
 
 
 def whatsapp_number() -> str:
@@ -117,6 +180,10 @@ def order_out(order: Order) -> OrderOut:
         discount=to_reais(order.discount_cents or 0),
         shipping=to_reais(order.shipping_cents or 0),
         coupon_code=order.coupon_code or "",
+        shipping_cep=order.shipping_cep or "",
+        shipping_region=order.shipping_region or "",
+        shipping_days_min=order.shipping_days_min or 0,
+        shipping_days_max=order.shipping_days_max or 0,
         total=to_reais(order.total_cents),
         items=[
             OrderItemOut(
@@ -153,7 +220,17 @@ def order_message(order: Order) -> str:
                 f"Cupom {order.coupon_code}: -{format_brl(order.discount_cents)}"
             )
         frete = "grátis" if not order.shipping_cents else format_brl(order.shipping_cents)
-        lines.append(f"Frete: {frete}")
+        if order.shipping_cep:
+            prazo = (
+                f"{order.shipping_days_min} dia útil"
+                if order.shipping_days_min == order.shipping_days_max == 1
+                else f"{order.shipping_days_min} a {order.shipping_days_max} dias úteis"
+            )
+            lines.append(
+                f"Frete: {frete} (CEP {order.shipping_cep}, prazo de {prazo})"
+            )
+        else:
+            lines.append(f"Frete: {frete}")
     lines.append(f"Total: {format_brl(order.total_cents)}")
     lines.append(f"Nome: {order.customer_name}")
     if order.customer_phone:
@@ -182,6 +259,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
             "discount_cents": "INTEGER DEFAULT 0",
             "shipping_cents": "INTEGER DEFAULT 0",
             "coupon_code": "VARCHAR(40) DEFAULT ''",
+            "shipping_cep": "VARCHAR(9) DEFAULT ''",
+            "shipping_region": "VARCHAR(80) DEFAULT ''",
+            "shipping_days_min": "INTEGER DEFAULT 0",
+            "shipping_days_max": "INTEGER DEFAULT 0",
         },
         "order_items": {"size": "VARCHAR(20) DEFAULT ''"},
     }
@@ -292,6 +373,34 @@ def create_app(database_url: str | None = None) -> FastAPI:
             code=code, percent=percent, description=f"{percent}% de desconto"
         )
 
+    # -- Frete por CEP ------------------------------------------------------
+
+    @app.post("/api/shipping/quote", response_model=ShippingQuoteOut)
+    def shipping_quote(payload: ShippingQuoteIn) -> ShippingQuoteOut:
+        coupon_code = payload.coupon_code.strip().upper()
+        if coupon_code and coupon_percent(coupon_code) is None:
+            raise HTTPException(status_code=422, detail="Cupom inválido")
+        subtotal_cents = to_cents(payload.subtotal)
+        percent = coupon_percent(coupon_code) or 0
+        payable = subtotal_cents - round(subtotal_cents * percent / 100)
+        quote = quote_shipping(payload.cep, payable)
+        if quote is None:
+            raise HTTPException(
+                status_code=422,
+                detail="CEP inválido. Confira os 8 números e tente de novo.",
+            )
+        return ShippingQuoteOut(
+            cep=quote["cep"],
+            region=quote["region"],
+            shipping=to_reais(quote["shipping_cents"]),
+            region_shipping=to_reais(quote["region_shipping_cents"]),
+            free_shipping=quote["free_shipping"],
+            delivery_days_min=quote["delivery_days_min"],
+            delivery_days_max=quote["delivery_days_max"],
+            free_shipping_min=to_reais(FREE_SHIPPING_MIN_CENTS),
+            missing_for_free=to_reais(quote["missing_for_free_cents"]),
+        )
+
     # -- Pedidos ----------------------------------------------------------
 
     @app.post(
@@ -303,6 +412,13 @@ def create_app(database_url: str | None = None) -> FastAPI:
         coupon_code = payload.coupon_code.strip().upper()
         if coupon_code and coupon_percent(coupon_code) is None:
             raise HTTPException(status_code=422, detail="Cupom inválido")
+        # CEP inválido recusa antes de baixar estoque; o valor do frete
+        # é sempre recalculado aqui, nunca aceito do cliente.
+        if payload.cep.strip() and normalize_cep(payload.cep) is None:
+            raise HTTPException(
+                status_code=422,
+                detail="CEP inválido. Confira os 8 números e tente de novo.",
+            )
 
         # O mesmo produto+tamanho pode vir repetido: soma antes de validar.
         quantities: dict[tuple[int, str], int] = {}
@@ -354,11 +470,18 @@ def create_app(database_url: str | None = None) -> FastAPI:
             )
         for product_id, quantity in por_produto.items():
             db.get(Product, product_id).stock -= quantity
-        discount, shipping, total = price_order(subtotal_cents, coupon_code)
+        discount, shipping, total, cotacao = price_order(
+            subtotal_cents, coupon_code, payload.cep
+        )
         order.subtotal_cents = subtotal_cents
         order.discount_cents = discount
         order.shipping_cents = shipping
         order.total_cents = total
+        if cotacao is not None:
+            order.shipping_cep = cotacao["cep"]
+            order.shipping_region = cotacao["region"]
+            order.shipping_days_min = cotacao["delivery_days_min"]
+            order.shipping_days_max = cotacao["delivery_days_max"]
         db.add(order)
         db.commit()
         db.refresh(order)

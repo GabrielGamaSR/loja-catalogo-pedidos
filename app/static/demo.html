@@ -93,6 +93,14 @@
   .cupom button { border:1px solid var(--verde); background:#fff; color:var(--verde-escuro); border-radius:8px; padding:0 14px; cursor:pointer; font-weight:600; transition:background .2s,color .2s; }
   .cupom button:hover { background:var(--verde); color:#fff; }
   .cupom-ok { color:var(--verde-escuro); font-size:.88rem; margin-top:8px; }
+  .frete-cep { display:flex; gap:8px; margin-top:12px; }
+  .frete-cep input { flex:1; min-width:0; }
+  .frete-cep button { border:1px solid var(--verde); background:#fff; color:var(--verde-escuro); border-radius:8px; padding:0 14px; cursor:pointer; font-weight:600; white-space:nowrap; transition:background .2s,color .2s; }
+  .frete-cep button:hover:not(:disabled) { background:var(--verde); color:#fff; }
+  .frete-cep button:disabled { opacity:.55; cursor:wait; }
+  .frete-info { color:var(--cinza); font-size:.85rem; margin-top:6px; line-height:1.45; }
+  .frete-info.ok { color:var(--verde-escuro); }
+  .selo-gratis { background:var(--verde); color:#fff; font-size:.7rem; font-weight:700; padding:2px 8px; border-radius:999px; letter-spacing:.03em; margin-left:6px; vertical-align:1px; }
   .cupom-ok button { border:0; background:none; color:var(--promo); cursor:pointer; font-size:.88rem; padding:0 0 0 6px; }
   .linhas { margin-top:10px; font-size:.94rem; }
   .linhas div { display:flex; justify-content:space-between; padding:3px 0; }
@@ -196,6 +204,12 @@
       <button id="aplicar-cupom" type="button">Aplicar</button>
     </div>
     <p class="cupom-ok" id="cupom-ok" hidden></p>
+    <div class="frete-cep">
+      <input id="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9"
+             placeholder="Seu CEP (ex.: 38440-264)" aria-label="CEP para calcular o frete">
+      <button id="calcular-frete" type="button">Calcular frete</button>
+    </div>
+    <p class="frete-info" id="frete-info">Informe o CEP para calcular o frete e o prazo da sua região.</p>
     <div class="linhas">
       <div><span>Subtotal</span><span id="subtotal">R$ 0,00</span></div>
       <div class="desconto" id="linha-desconto" hidden><span>Desconto</span><span id="desconto">−R$ 0,00</span></div>
@@ -221,7 +235,8 @@
 <div id="modal-raiz"></div>
 <script>
 const estado = { produtos: [], categoria: "", busca: "", carrinho: new Map(),
-                 cupom: null, freteGratisMin: 199, frete: 19.90 };
+                 cupom: null, freteGratisMin: 199, frete: 19.90,
+                 freteCalculado: null };
 const $ = (id) => document.getElementById(id);
 const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -372,8 +387,12 @@ function totais() {
     subtotal += produto.price * quantidade; itens += quantidade;
   });
   const desconto = estado.cupom ? Math.round(subtotal * estado.cupom.percent) / 100 : 0;
+  // Com CEP calculado, o preço é o da região; grátis acima do limite.
+  // Sem CEP, vale a prévia do frete fixo (o servidor recalcula no pedido).
+  const precoRegiao = estado.freteCalculado
+    ? estado.freteCalculado.region_shipping : estado.frete;
   const frete = itens === 0 ? 0
-    : (subtotal - desconto >= estado.freteGratisMin ? 0 : estado.frete);
+    : (subtotal - desconto >= estado.freteGratisMin ? 0 : precoRegiao);
   return { subtotal, desconto, frete, total: subtotal - desconto + frete, itens };
 }
 
@@ -421,7 +440,16 @@ function desenharCarrinho() {
   $("subtotal").textContent = brl(t.subtotal);
   $("linha-desconto").hidden = t.desconto === 0;
   $("desconto").textContent = "−" + brl(t.desconto);
-  $("frete").textContent = t.itens === 0 ? "—" : (t.frete === 0 ? "grátis" : brl(t.frete));
+  const linhaFrete = $("frete");
+  if (t.itens === 0) linhaFrete.textContent = "—";
+  else if (t.frete === 0) {
+    linhaFrete.replaceChildren(document.createTextNode(brl(0)));
+    const selo = document.createElement("span");
+    selo.className = "selo-gratis"; selo.textContent = "GRÁTIS";
+    linhaFrete.append(selo);
+  } else linhaFrete.textContent = brl(t.frete);
+  atualizarInfoFrete(t);
+  agendarRecalculoFrete(t);
   const falta = estado.freteGratisMin - (t.subtotal - t.desconto);
   $("falta-frete").hidden = !(t.itens > 0 && falta > 0);
   if (falta > 0) $("falta-frete").textContent =
@@ -429,6 +457,86 @@ function desenharCarrinho() {
   $("total").textContent = brl(t.total);
   $("fechar").disabled = estado.carrinho.size === 0;
 }
+
+/* Frete por CEP: cotação no servidor, recálculo quando o carrinho muda */
+let recalculoTimer = null;
+function prazoTexto(cotacao) {
+  return cotacao.delivery_days_min === cotacao.delivery_days_max
+    ? `${cotacao.delivery_days_min} dia útil`
+    : `${cotacao.delivery_days_min} a ${cotacao.delivery_days_max} dias úteis`;
+}
+function atualizarInfoFrete(t) {
+  const info = $("frete-info"), cotacao = estado.freteCalculado;
+  if (!cotacao) {
+    info.className = "frete-info";
+    info.textContent = "Informe o CEP para calcular o frete e o prazo da sua região.";
+    return;
+  }
+  info.className = "frete-info ok";
+  const gratis = t.itens > 0 && t.frete === 0;
+  info.textContent =
+    `Entrega para ${cotacao.cep} (${cotacao.region}): prazo de ${prazoTexto(cotacao)}` +
+    (gratis ? ", frete grátis." : ".");
+}
+function agendarRecalculoFrete(t) {
+  // Carrinho ou cupom mudou depois da cotação: confirma no servidor
+  // (a prévia local já usa o preço da região + regra do frete grátis).
+  const cotacao = estado.freteCalculado;
+  if (!cotacao || cotacao.base === t.subtotal - t.desconto) return;
+  clearTimeout(recalculoTimer);
+  recalculoTimer = setTimeout(() => calcularFrete(true), 400);
+}
+async function calcularFrete(silencioso = false) {
+  const cep = $("cep").value.trim();
+  const info = $("frete-info"), botao = $("calcular-frete");
+  if (!cep) {
+    if (!silencioso) {
+      info.className = "frete-info";
+      info.textContent = "Digite seu CEP para calcular o frete.";
+      $("cep").focus();
+    }
+    return false;
+  }
+  botao.disabled = true;
+  botao.textContent = "Calculando…";
+  try {
+    const t = totais();
+    const resposta = await fetch("/api/shipping/quote", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cep, subtotal: t.subtotal,
+        coupon_code: estado.cupom ? estado.cupom.code : "",
+      }),
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.detail || "CEP inválido.");
+    dados.base = t.subtotal - t.desconto;
+    estado.freteCalculado = dados;
+    $("cep").value = dados.cep;
+    desenharCarrinho();
+    return true;
+  } catch (e) {
+    if (!silencioso) {
+      estado.freteCalculado = null;
+      info.className = "frete-info";
+      info.textContent = e.message;
+      desenharCarrinho();
+    }
+    return false;
+  } finally {
+    botao.disabled = false;
+    botao.textContent = "Calcular frete";
+  }
+}
+$("cep").addEventListener("input", (evento) => {
+  const digitos = evento.target.value.replace(/\D/g, "").slice(0, 8);
+  evento.target.value = digitos.length > 5
+    ? digitos.slice(0, 5) + "-" + digitos.slice(5) : digitos;
+});
+$("cep").addEventListener("keydown", (evento) => {
+  if (evento.key === "Enter") { evento.preventDefault(); calcularFrete(); }
+});
+$("calcular-frete").onclick = () => calcularFrete();
 
 /* Modal de detalhe do produto */
 function abrirDetalhe(p) {
@@ -560,6 +668,16 @@ $("fechar").onclick = async () => {
   erro.hidden = true; sucesso.hidden = true;
   const nome = $("nome").value.trim();
   if (!nome) { erro.textContent = "Informe seu nome para fechar o pedido."; erro.hidden = false; return; }
+  // CEP digitado mas ainda não calculado (ou trocado): calcula antes
+  // para o total da tela ser o mesmo do pedido.
+  const cepDigitado = $("cep").value.trim();
+  if (cepDigitado && estado.freteCalculado?.cep !== cepDigitado) {
+    if (!(await calcularFrete())) {
+      erro.textContent = "Confira o CEP para calcular o frete.";
+      erro.hidden = false;
+      return;
+    }
+  }
   $("fechar").disabled = true;
   try {
     const resposta = await fetch("/api/orders", {
@@ -570,6 +688,7 @@ $("fechar").onclick = async () => {
         customer_phone: $("telefone").value.trim(),
         notes: $("obs").value.trim(),
         coupon_code: estado.cupom ? estado.cupom.code : "",
+        cep: estado.freteCalculado ? estado.freteCalculado.cep : "",
         items: [...estado.carrinho.values()].map(({ produto, tamanho, quantidade }) => ({
           product_id: produto.id, quantity: quantidade, size: tamanho,
         })),
@@ -580,6 +699,8 @@ $("fechar").onclick = async () => {
     sucesso.textContent = `Pedido #${dados.id} criado (${brl(dados.total)}). Abrindo o WhatsApp da loja…`;
     sucesso.hidden = false;
     estado.carrinho.clear();
+    estado.freteCalculado = null;
+    $("cep").value = "";
     desenharCarrinho();
     carregarProdutos();
     window.open(dados.whatsapp_url, "_blank");

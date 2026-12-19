@@ -62,6 +62,12 @@ class Order(Base):
     discount_cents: Mapped[int] = mapped_column(Integer, default=0)
     shipping_cents: Mapped[int] = mapped_column(Integer, default=0)
     coupon_code: Mapped[str] = mapped_column(String(40), default="")
+    # Destino do frete calculado por CEP; vazio/0 em pedidos antigos
+    # ou sem CEP informado (frete fixo).
+    shipping_cep: Mapped[str] = mapped_column(String(9), default="")
+    shipping_region: Mapped[str] = mapped_column(String(80), default="")
+    shipping_days_min: Mapped[int] = mapped_column(Integer, default=0)
+    shipping_days_max: Mapped[int] = mapped_column(Integer, default=0)
     total_cents: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
