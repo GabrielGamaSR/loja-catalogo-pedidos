@@ -5,52 +5,121 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Horizonte Modas — catálogo e pedidos</title>
 <style>
-  :root { --verde:#128c4a; --verde-escuro:#0b6b38; --fundo:#f4f6f4; --cartao:#fff; --texto:#1c2b21; --cinza:#5b6b60; --borda:#dde5dd; }
+  :root { --verde:#128c4a; --verde-escuro:#0b6b38; --fundo:#f4f6f4; --cartao:#fff; --texto:#1c2b21; --cinza:#5b6b60; --borda:#dde5dd; --promo:#c62828; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--texto); }
-  header { background:var(--verde); color:#fff; padding:20px 16px; }
-  header h1 { margin:0 0 4px; font-size:1.5rem; }
-  header p { margin:0; opacity:.92; font-size:.95rem; }
+  header { background:linear-gradient(120deg,var(--verde-escuro),var(--verde) 60%,#1db954); color:#fff; padding:28px 16px 22px; }
+  header .banner { max-width:1080px; margin:0 auto; }
+  header h1 { margin:0 0 4px; font-size:1.9rem; letter-spacing:.01em; }
+  header p { margin:0; opacity:.94; font-size:1rem; }
+  .promos { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .promos span { background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.45); padding:5px 12px; border-radius:999px; font-size:.85rem; font-weight:600; }
   main { max-width:1080px; margin:0 auto; padding:16px; display:grid; grid-template-columns:1fr 320px; gap:16px; align-items:start; }
   @media (max-width:820px){ main{ grid-template-columns:1fr; } }
-  .busca { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
-  .busca input { flex:1; min-width:200px; padding:10px 12px; border:1px solid var(--borda); border-radius:8px; font-size:1rem; }
+  h2.secao { font-size:1.15rem; margin:4px 0 10px; }
+  .destaques { display:flex; gap:12px; overflow-x:auto; padding:2px 2px 12px; scroll-snap-type:x mandatory; }
+  .destaques .produto { min-width:190px; max-width:190px; scroll-snap-align:start; }
+  .busca { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 12px; }
+  .busca input { flex:1; min-width:200px; padding:10px 12px; border:1px solid var(--borda); border-radius:8px; font-size:1rem; transition:border-color .2s, box-shadow .2s; }
+  .busca input:focus { outline:none; border-color:var(--verde); box-shadow:0 0 0 3px rgba(18,140,74,.18); }
   .categorias { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
-  .chip { border:1px solid var(--verde); background:#fff; color:var(--verde-escuro); padding:6px 14px; border-radius:999px; cursor:pointer; font-size:.9rem; }
+  .chip { border:1px solid var(--verde); background:#fff; color:var(--verde-escuro); padding:6px 14px; border-radius:999px; cursor:pointer; font-size:.9rem; transition:background .2s,color .2s,transform .15s; }
+  .chip:hover { transform:translateY(-1px); }
   .chip.ativa { background:var(--verde); color:#fff; }
   .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
-  .produto { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; }
-  .produto .foto { width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:8px; background:#e8ece8; display:block; }
+  @keyframes entrar { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+  .produto { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; transition:transform .25s, box-shadow .25s; }
+  .produto.entra { animation:entrar .35s ease both; }
+  .produto:hover { transform:translateY(-4px); box-shadow:0 10px 24px rgba(20,60,35,.14); }
+  .foto-caixa { position:relative; overflow:hidden; border-radius:8px; cursor:pointer; background:#e8ece8; }
+  .produto .foto { width:100%; aspect-ratio:4/5; object-fit:cover; display:block; transition:transform .4s ease; }
+  .produto:hover .foto { transform:scale(1.06); }
+  .selo { position:absolute; top:8px; left:8px; color:#fff; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px; letter-spacing:.03em; }
+  .selo.novo { background:var(--verde); }
+  .selo.off { background:var(--promo); left:auto; right:8px; }
   .produto h3 { margin:0; font-size:1rem; }
   .produto .categoria { color:var(--cinza); font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
   .produto .descricao { color:var(--cinza); font-size:.9rem; flex:1; }
+  .preco-antigo { color:var(--cinza); text-decoration:line-through; font-size:.9rem; margin-right:6px; }
   .produto .preco { font-size:1.2rem; font-weight:700; color:var(--verde-escuro); }
   .produto .estoque { font-size:.85rem; color:var(--cinza); }
-  button.adicionar { background:var(--verde); color:#fff; border:0; padding:10px; border-radius:8px; cursor:pointer; font-size:.95rem; }
+  button.adicionar { background:var(--verde); color:#fff; border:0; padding:10px; border-radius:8px; cursor:pointer; font-size:.95rem; transition:background .2s, transform .15s; }
+  button.adicionar:hover:not(:disabled) { background:var(--verde-escuro); }
+  button.adicionar:active:not(:disabled) { transform:scale(.97); }
+  button.adicionar.adicionado { background:var(--verde-escuro); }
   button.adicionar:disabled { background:#b9c6bb; cursor:not-allowed; }
   aside { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:16px; position:sticky; top:16px; }
-  aside h2 { margin:0 0 12px; font-size:1.15rem; }
-  .item-carrinho { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--borda); font-size:.92rem; }
+  aside h2 { margin:0 0 12px; font-size:1.15rem; display:flex; align-items:center; gap:8px; }
+  .contador { background:var(--verde); color:#fff; font-size:.8rem; font-weight:700; min-width:24px; height:24px; padding:0 6px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; }
+  @keyframes pulso { 0%{transform:scale(1)} 40%{transform:scale(1.45)} 100%{transform:scale(1)} }
+  .contador.pulsa { animation:pulso .35s ease; }
+  @keyframes item-entra { from { opacity:0; transform:translateX(10px); } to { opacity:1; transform:none; } }
+  .item-carrinho { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--borda); font-size:.92rem; animation:item-entra .25s ease both; }
+  .item-carrinho .tam { color:var(--cinza); font-size:.82rem; }
   .qtd { display:flex; align-items:center; gap:6px; }
-  .qtd button { width:26px; height:26px; border-radius:50%; border:1px solid var(--borda); background:#fff; cursor:pointer; }
-  .total { display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; padding:12px 0; }
+  .qtd button { width:26px; height:26px; border-radius:50%; border:1px solid var(--borda); background:#fff; cursor:pointer; transition:background .15s, transform .15s; }
+  .qtd button:hover { background:#eef4ee; }
+  .qtd button:active { transform:scale(.9); }
+  .cupom { display:flex; gap:8px; margin-top:12px; }
+  .cupom input { flex:1; text-transform:uppercase; }
+  .cupom button { border:1px solid var(--verde); background:#fff; color:var(--verde-escuro); border-radius:8px; padding:0 14px; cursor:pointer; font-weight:600; transition:background .2s,color .2s; }
+  .cupom button:hover { background:var(--verde); color:#fff; }
+  .cupom-ok { color:var(--verde-escuro); font-size:.88rem; margin-top:8px; }
+  .cupom-ok button { border:0; background:none; color:var(--promo); cursor:pointer; font-size:.88rem; padding:0 0 0 6px; }
+  .linhas { margin-top:10px; font-size:.94rem; }
+  .linhas div { display:flex; justify-content:space-between; padding:3px 0; }
+  .linhas .desconto { color:var(--verde-escuro); font-weight:600; }
+  .falta-frete { font-size:.85rem; color:var(--cinza); margin-top:6px; }
+  .total { display:flex; justify-content:space-between; font-weight:700; font-size:1.1rem; padding:12px 0; border-top:1px solid var(--borda); margin-top:8px; }
   aside label { display:block; font-size:.85rem; color:var(--cinza); margin:10px 0 4px; }
-  aside input, aside textarea { width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:8px; font-size:.95rem; font-family:inherit; }
-  button.fechar { width:100%; margin-top:14px; background:#25d366; color:#06351a; border:0; padding:13px; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; }
+  aside input, aside textarea { width:100%; padding:9px 10px; border:1px solid var(--borda); border-radius:8px; font-size:.95rem; font-family:inherit; transition:border-color .2s, box-shadow .2s; }
+  aside input:focus, aside textarea:focus { outline:none; border-color:var(--verde); box-shadow:0 0 0 3px rgba(18,140,74,.18); }
+  button.fechar { width:100%; margin-top:14px; background:#25d366; color:#06351a; border:0; padding:13px; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; transition:filter .2s, transform .15s; }
+  button.fechar:hover:not(:disabled) { filter:brightness(1.05); }
+  button.fechar:active:not(:disabled) { transform:scale(.98); }
   button.fechar:disabled { background:#cfe8d8; cursor:not-allowed; }
   .aviso { font-size:.82rem; color:var(--cinza); margin-top:10px; line-height:1.45; }
   .erro { color:#b3261e; font-size:.9rem; margin-top:10px; }
   .sucesso { color:var(--verde-escuro); font-size:.92rem; margin-top:10px; }
   .vazio { color:var(--cinza); padding:24px 0; }
+  .voando { position:fixed; width:16px; height:16px; border-radius:50%; background:var(--verde); z-index:60; pointer-events:none; box-shadow:0 4px 10px rgba(0,0,0,.25); }
+  /* Modal de detalhe */
+  .modal-fundo { position:fixed; inset:0; background:rgba(15,30,20,.55); display:flex; align-items:center; justify-content:center; padding:16px; z-index:50; opacity:0; transition:opacity .25s; }
+  .modal-fundo.aberto { opacity:1; }
+  .modal { background:#fff; border-radius:16px; max-width:640px; width:100%; max-height:92vh; overflow:auto; display:grid; grid-template-columns:1fr 1fr; transform:translateY(16px) scale(.98); transition:transform .25s ease; }
+  .modal-fundo.aberto .modal { transform:none; }
+  @media (max-width:560px){ .modal{ grid-template-columns:1fr; } }
+  .modal .foto { width:100%; height:100%; min-height:240px; object-fit:cover; display:block; }
+  .modal-corpo { padding:18px; display:flex; flex-direction:column; gap:8px; }
+  .modal-corpo h3 { margin:0; font-size:1.25rem; }
+  .modal-fechar { position:absolute; top:10px; right:10px; width:34px; height:34px; border-radius:50%; border:0; background:rgba(255,255,255,.92); font-size:1.05rem; cursor:pointer; }
+  .tamanhos { display:flex; gap:8px; flex-wrap:wrap; margin:4px 0; }
+  .tamanho { border:1px solid var(--borda); background:#fff; padding:7px 13px; border-radius:8px; cursor:pointer; transition:background .18s,color .18s,border-color .18s; }
+  .tamanho.ativo { background:var(--verde); border-color:var(--verde); color:#fff; font-weight:700; }
+  .modal .qtd-linha { display:flex; align-items:center; gap:10px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1 id="nome-loja">Horizonte Modas</h1>
-  <p>Escolha as peças, monte o carrinho e feche o pedido pelo WhatsApp.</p>
+  <div class="banner">
+    <h1 id="nome-loja">Horizonte Modas</h1>
+    <p>Escolha as peças, monte o carrinho e feche o pedido pelo WhatsApp.</p>
+    <div class="promos">
+      <span>Frete grátis acima de R$ 199</span>
+      <span>Cupom BEMVINDO10 = 10% off</span>
+      <span>Novidades toda semana</span>
+    </div>
+  </div>
 </header>
 <main>
   <section>
+    <div id="bloco-destaques" hidden>
+      <h2 class="secao">Em destaque</h2>
+      <div class="destaques" id="destaques"></div>
+    </div>
     <div class="busca">
       <input id="busca" type="search" placeholder="Buscar peça… (ex.: calça, vestido)" aria-label="Buscar peça">
     </div>
@@ -58,16 +127,27 @@
     <div class="grade" id="produtos"></div>
     <p class="vazio" id="sem-resultado" hidden>Nenhuma peça encontrada para essa busca.</p>
   </section>
-  <aside>
-    <h2>Seu carrinho</h2>
+  <aside id="carrinho-caixa">
+    <h2>Seu carrinho <span class="contador" id="contador" hidden>0</span></h2>
     <div id="carrinho"><p class="vazio">Carrinho vazio. Adicione peças do catálogo.</p></div>
+    <div class="cupom">
+      <input id="cupom" placeholder="Cupom (ex.: BEMVINDO10)" aria-label="Cupom de desconto">
+      <button id="aplicar-cupom" type="button">Aplicar</button>
+    </div>
+    <p class="cupom-ok" id="cupom-ok" hidden></p>
+    <div class="linhas">
+      <div><span>Subtotal</span><span id="subtotal">R$ 0,00</span></div>
+      <div class="desconto" id="linha-desconto" hidden><span>Desconto</span><span id="desconto">−R$ 0,00</span></div>
+      <div><span>Frete</span><span id="frete">—</span></div>
+    </div>
+    <p class="falta-frete" id="falta-frete" hidden></p>
     <div class="total"><span>Total</span><span id="total">R$ 0,00</span></div>
     <label for="nome">Seu nome *</label>
     <input id="nome" autocomplete="name" placeholder="Como a loja deve te chamar">
     <label for="telefone">Seu telefone (opcional)</label>
     <input id="telefone" autocomplete="tel" placeholder="(34) 99999-9999">
     <label for="obs">Observações (opcional)</label>
-    <textarea id="obs" rows="2" placeholder="Ex.: tamanho M, retirar às 18h…"></textarea>
+    <textarea id="obs" rows="2" placeholder="Ex.: retirar às 18h…"></textarea>
     <button class="fechar" id="fechar" disabled>Fechar pedido pelo WhatsApp</button>
     <p class="erro" id="erro" hidden></p>
     <p class="sucesso" id="sucesso" hidden></p>
@@ -77,14 +157,21 @@
     acordando.</p>
   </aside>
 </main>
+<div id="modal-raiz"></div>
 <script>
-const estado = { produtos: [], categoria: "", busca: "", carrinho: new Map() };
+const estado = { produtos: [], categoria: "", busca: "", carrinho: new Map(),
+                 cupom: null, freteGratisMin: 199, frete: 19.90 };
 const $ = (id) => document.getElementById(id);
 const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const chave = (p, tamanho) => p.id + "|" + tamanho;
+const tamanhoPadrao = (p) => p.sizes.includes("M") ? "M" : (p.sizes[0] || "");
 
 async function carregarLoja() {
   const loja = await (await fetch("/api/store")).json();
   $("nome-loja").textContent = loja.name;
+  estado.freteGratisMin = loja.free_shipping_min ?? 199;
+  estado.frete = loja.shipping ?? 19.90;
   const caixa = $("categorias");
   caixa.replaceChildren();
   ["", ...loja.categories].forEach((categoria) => {
@@ -102,87 +189,305 @@ async function carregarProdutos() {
   if (estado.categoria) params.set("category", estado.categoria);
   estado.produtos = await (await fetch("/api/products?" + params)).json();
   desenharProdutos();
+  desenharDestaques();
+}
+
+async function desenharDestaques() {
+  // Destaques só na vitrine inicial (sem busca/filtro), para não duplicar.
+  const mostrar = !estado.busca && !estado.categoria;
+  $("bloco-destaques").hidden = !mostrar;
+  if (!mostrar) return;
+  const caixa = $("destaques");
+  caixa.replaceChildren();
+  estado.produtos.filter((p) => p.featured).forEach((p, i) => caixa.append(criarCard(p, i)));
+}
+
+function criarCard(p, indice) {
+  const card = document.createElement("article");
+  card.className = "produto entra";
+  card.style.animationDelay = Math.min(indice * 45, 400) + "ms";
+  if (p.image_url) {
+    const caixaFoto = document.createElement("div");
+    caixaFoto.className = "foto-caixa";
+    caixaFoto.title = "Ver detalhes";
+    const foto = document.createElement("img");
+    foto.className = "foto"; foto.src = p.image_url; foto.alt = p.name; foto.loading = "lazy";
+    foto.onerror = () => caixaFoto.remove();
+    caixaFoto.append(foto);
+    if (p.is_new) {
+      const selo = document.createElement("span");
+      selo.className = "selo novo"; selo.textContent = "NOVO"; caixaFoto.append(selo);
+    }
+    if (p.discount_percent) {
+      const selo = document.createElement("span");
+      selo.className = "selo off"; selo.textContent = "-" + p.discount_percent + "%";
+      caixaFoto.append(selo);
+    }
+    caixaFoto.onclick = () => abrirDetalhe(p);
+    card.append(caixaFoto);
+  }
+  const categoria = document.createElement("span");
+  categoria.className = "categoria"; categoria.textContent = p.category;
+  const nome = document.createElement("h3"); nome.textContent = p.name;
+  const descricao = document.createElement("p");
+  descricao.className = "descricao"; descricao.textContent = p.description;
+  const preco = document.createElement("div");
+  if (p.old_price) {
+    const antigo = document.createElement("span");
+    antigo.className = "preco-antigo"; antigo.textContent = brl(p.old_price);
+    preco.append(antigo);
+  }
+  const atual = document.createElement("span");
+  atual.className = "preco"; atual.textContent = brl(p.price);
+  preco.append(atual);
+  const estoque = document.createElement("div");
+  estoque.className = "estoque";
+  estoque.textContent = p.available ? `${p.stock} em estoque` : "Esgotado no momento";
+  const botao = document.createElement("button");
+  botao.className = "adicionar";
+  botao.textContent = p.available ? "Adicionar ao carrinho" : "Esgotado";
+  botao.disabled = !p.available;
+  botao.onclick = () => adicionar(p, tamanhoPadrao(p), 1, botao);
+  card.append(categoria, nome, descricao, preco, estoque, botao);
+  return card;
 }
 
 function desenharProdutos() {
   const grade = $("produtos");
   grade.replaceChildren();
   $("sem-resultado").hidden = estado.produtos.length > 0;
-  estado.produtos.forEach((p) => {
-    const card = document.createElement("article");
-    card.className = "produto";
-    if (p.image_url) {
-      const foto = document.createElement("img");
-      foto.className = "foto";
-      foto.src = p.image_url;
-      foto.alt = p.name;
-      foto.loading = "lazy";
-      foto.onerror = () => foto.remove();
-      card.append(foto);
-    }
-    const categoria = document.createElement("span");
-    categoria.className = "categoria"; categoria.textContent = p.category;
-    const nome = document.createElement("h3"); nome.textContent = p.name;
-    const descricao = document.createElement("p");
-    descricao.className = "descricao"; descricao.textContent = p.description;
-    const preco = document.createElement("div");
-    preco.className = "preco"; preco.textContent = brl(p.price);
-    const estoque = document.createElement("div");
-    estoque.className = "estoque";
-    estoque.textContent = p.available ? `${p.stock} em estoque` : "Esgotado no momento";
-    const botao = document.createElement("button");
-    botao.className = "adicionar";
-    botao.textContent = p.available ? "Adicionar ao carrinho" : "Esgotado";
-    botao.disabled = !p.available;
-    botao.onclick = () => {
-      const atual = estado.carrinho.get(p.id)?.quantidade || 0;
-      if (atual >= p.stock) return;
-      estado.carrinho.set(p.id, { produto: p, quantidade: atual + 1 });
-      desenharCarrinho();
-    };
-    card.append(categoria, nome, descricao, preco, estoque, botao);
-    grade.append(card);
+  estado.produtos.forEach((p, i) => grade.append(criarCard(p, i)));
+}
+
+function quantidadeNoCarrinho(produtoId) {
+  let total = 0;
+  estado.carrinho.forEach(({ produto, quantidade }) => {
+    if (produto.id === produtoId) total += quantidade;
   });
+  return total;
+}
+
+function adicionar(p, tamanho, quantidade, origem) {
+  const atual = quantidadeNoCarrinho(p.id);
+  const adicionarQtd = Math.min(quantidade, p.stock - atual);
+  if (adicionarQtd <= 0) return false;
+  const k = chave(p, tamanho);
+  const existente = estado.carrinho.get(k)?.quantidade || 0;
+  estado.carrinho.set(k, { produto: p, tamanho, quantidade: existente + adicionarQtd });
+  desenharCarrinho();
+  if (origem) {
+    voarParaCarrinho(origem);
+    const texto = origem.textContent;
+    origem.textContent = "Adicionado ✓";
+    origem.classList.add("adicionado");
+    setTimeout(() => { origem.textContent = texto; origem.classList.remove("adicionado"); }, 900);
+  }
+  return true;
+}
+
+function voarParaCarrinho(origem) {
+  const contador = $("contador");
+  contador.hidden = false;
+  contador.classList.remove("pulsa"); void contador.offsetWidth; contador.classList.add("pulsa");
+  if (semMovimento) return;
+  const de = origem.getBoundingClientRect(), para = contador.getBoundingClientRect();
+  const bolinha = document.createElement("div");
+  bolinha.className = "voando";
+  bolinha.style.left = (de.left + de.width / 2 - 8) + "px";
+  bolinha.style.top = (de.top + de.height / 2 - 8) + "px";
+  document.body.append(bolinha);
+  const dx = para.left + para.width / 2 - (de.left + de.width / 2);
+  const dy = para.top + para.height / 2 - (de.top + de.height / 2);
+  bolinha.animate([
+    { transform: "translate(0,0) scale(1)", opacity: 1 },
+    { transform: `translate(${dx * .6}px, ${dy - 60}px) scale(.8)`, opacity: 1, offset: .6 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: .4 },
+  ], { duration: 550, easing: "ease-in-out" }).onfinish = () => bolinha.remove();
+}
+
+function totais() {
+  let subtotal = 0, itens = 0;
+  estado.carrinho.forEach(({ produto, quantidade }) => {
+    subtotal += produto.price * quantidade; itens += quantidade;
+  });
+  const desconto = estado.cupom ? Math.round(subtotal * estado.cupom.percent) / 100 : 0;
+  const frete = itens === 0 ? 0
+    : (subtotal - desconto >= estado.freteGratisMin ? 0 : estado.frete);
+  return { subtotal, desconto, frete, total: subtotal - desconto + frete, itens };
 }
 
 function desenharCarrinho() {
   const caixa = $("carrinho");
   caixa.replaceChildren();
-  let total = 0;
   if (estado.carrinho.size === 0) {
     const vazio = document.createElement("p");
     vazio.className = "vazio";
     vazio.textContent = "Carrinho vazio. Adicione peças do catálogo.";
     caixa.append(vazio);
   }
-  estado.carrinho.forEach(({ produto, quantidade }) => {
-    total += produto.price * quantidade;
+  estado.carrinho.forEach(({ produto, tamanho, quantidade }, k) => {
     const linha = document.createElement("div");
     linha.className = "item-carrinho";
     const rotulo = document.createElement("span");
     rotulo.textContent = `${produto.name} — ${brl(produto.price * quantidade)}`;
+    if (tamanho) {
+      const tam = document.createElement("span");
+      tam.className = "tam"; tam.textContent = ` tam. ${tamanho}`;
+      rotulo.append(tam);
+    }
     const qtd = document.createElement("span");
     qtd.className = "qtd";
     const menos = document.createElement("button"); menos.textContent = "−";
     const numero = document.createElement("span"); numero.textContent = quantidade;
     const mais = document.createElement("button"); mais.textContent = "+";
     menos.onclick = () => {
-      if (quantidade <= 1) estado.carrinho.delete(produto.id);
-      else estado.carrinho.set(produto.id, { produto, quantidade: quantidade - 1 });
+      if (quantidade <= 1) estado.carrinho.delete(k);
+      else estado.carrinho.set(k, { produto, tamanho, quantidade: quantidade - 1 });
       desenharCarrinho();
     };
     mais.onclick = () => {
-      if (quantidade < produto.stock)
-        estado.carrinho.set(produto.id, { produto, quantidade: quantidade + 1 });
+      if (quantidadeNoCarrinho(produto.id) < produto.stock)
+        estado.carrinho.set(k, { produto, tamanho, quantidade: quantidade + 1 });
       desenharCarrinho();
     };
     qtd.append(menos, numero, mais);
     linha.append(rotulo, qtd);
     caixa.append(linha);
   });
-  $("total").textContent = brl(total);
+  const t = totais();
+  $("contador").textContent = t.itens;
+  $("contador").hidden = t.itens === 0;
+  $("subtotal").textContent = brl(t.subtotal);
+  $("linha-desconto").hidden = t.desconto === 0;
+  $("desconto").textContent = "−" + brl(t.desconto);
+  $("frete").textContent = t.itens === 0 ? "—" : (t.frete === 0 ? "grátis" : brl(t.frete));
+  const falta = estado.freteGratisMin - (t.subtotal - t.desconto);
+  $("falta-frete").hidden = !(t.itens > 0 && falta > 0);
+  if (falta > 0) $("falta-frete").textContent =
+    `Faltam ${brl(falta)} para frete grátis.`;
+  $("total").textContent = brl(t.total);
   $("fechar").disabled = estado.carrinho.size === 0;
 }
+
+/* Modal de detalhe do produto */
+function abrirDetalhe(p) {
+  fecharDetalhe();
+  let tamanho = tamanhoPadrao(p), quantidade = 1;
+  const fundo = document.createElement("div");
+  fundo.className = "modal-fundo"; fundo.id = "modal-fundo";
+  const modal = document.createElement("div");
+  modal.className = "modal"; modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-label", p.name);
+  modal.style.position = "relative";
+  const fechar = document.createElement("button");
+  fechar.className = "modal-fechar"; fechar.textContent = "✕";
+  fechar.setAttribute("aria-label", "Fechar");
+  fechar.onclick = fecharDetalhe;
+  modal.append(fechar);
+  if (p.image_url) {
+    const foto = document.createElement("img");
+    foto.className = "foto"; foto.src = p.image_url; foto.alt = p.name;
+    modal.append(foto);
+  }
+  const corpo = document.createElement("div");
+  corpo.className = "modal-corpo";
+  const categoria = document.createElement("span");
+  categoria.className = "categoria"; categoria.textContent = p.category;
+  const nome = document.createElement("h3"); nome.textContent = p.name;
+  const descricao = document.createElement("p");
+  descricao.className = "descricao"; descricao.textContent = p.description;
+  const preco = document.createElement("div");
+  if (p.old_price) {
+    const antigo = document.createElement("span");
+    antigo.className = "preco-antigo"; antigo.textContent = brl(p.old_price);
+    preco.append(antigo);
+  }
+  const atual = document.createElement("span");
+  atual.className = "preco"; atual.textContent = brl(p.price);
+  preco.append(atual);
+  corpo.append(categoria, nome, descricao, preco);
+  if (p.sizes.length) {
+    const rotulo = document.createElement("span");
+    rotulo.textContent = "Tamanho:"; corpo.append(rotulo);
+    const caixaTamanhos = document.createElement("div");
+    caixaTamanhos.className = "tamanhos";
+    p.sizes.forEach((tam) => {
+      const botao = document.createElement("button");
+      botao.className = "tamanho" + (tam === tamanho ? " ativo" : "");
+      botao.textContent = tam;
+      botao.onclick = () => {
+        tamanho = tam;
+        caixaTamanhos.querySelectorAll(".tamanho").forEach((b) =>
+          b.classList.toggle("ativo", b.textContent === tam));
+      };
+      caixaTamanhos.append(botao);
+    });
+    corpo.append(caixaTamanhos);
+  }
+  const linhaQtd = document.createElement("div");
+  linhaQtd.className = "qtd-linha";
+  const rotuloQtd = document.createElement("span"); rotuloQtd.textContent = "Quantidade:";
+  const qtd = document.createElement("span"); qtd.className = "qtd";
+  const menos = document.createElement("button"); menos.textContent = "−";
+  const numero = document.createElement("span"); numero.textContent = "1";
+  const mais = document.createElement("button"); mais.textContent = "+";
+  menos.onclick = () => { quantidade = Math.max(1, quantidade - 1); numero.textContent = quantidade; };
+  mais.onclick = () => { quantidade = Math.min(p.stock, quantidade + 1); numero.textContent = quantidade; };
+  qtd.append(menos, numero, mais);
+  linhaQtd.append(rotuloQtd, qtd);
+  const estoque = document.createElement("div");
+  estoque.className = "estoque";
+  estoque.textContent = p.available ? `${p.stock} em estoque` : "Esgotado no momento";
+  const botao = document.createElement("button");
+  botao.className = "adicionar";
+  botao.textContent = p.available ? "Adicionar ao carrinho" : "Esgotado";
+  botao.disabled = !p.available;
+  botao.onclick = () => { if (adicionar(p, tamanho, quantidade, botao)) setTimeout(fecharDetalhe, 650); };
+  corpo.append(linhaQtd, estoque, botao);
+  modal.append(corpo);
+  fundo.append(modal);
+  fundo.onclick = (e) => { if (e.target === fundo) fecharDetalhe(); };
+  $("modal-raiz").append(fundo);
+  requestAnimationFrame(() => fundo.classList.add("aberto"));
+  document.addEventListener("keydown", escFecha);
+}
+function escFecha(e) { if (e.key === "Escape") fecharDetalhe(); }
+function fecharDetalhe() {
+  document.removeEventListener("keydown", escFecha);
+  const fundo = $("modal-fundo");
+  if (!fundo) return;
+  fundo.classList.remove("aberto");
+  setTimeout(() => fundo.remove(), semMovimento ? 0 : 250);
+}
+
+/* Cupom */
+$("aplicar-cupom").onclick = async () => {
+  const codigo = $("cupom").value.trim();
+  const ok = $("cupom-ok"), erro = $("erro");
+  erro.hidden = true;
+  if (!codigo) return;
+  const resposta = await fetch("/api/coupons/validate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: codigo }),
+  });
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    estado.cupom = null; ok.hidden = true;
+    erro.textContent = dados.detail || "Cupom inválido."; erro.hidden = false;
+    desenharCarrinho(); return;
+  }
+  estado.cupom = dados;
+  ok.replaceChildren(document.createTextNode(
+    `Cupom ${dados.code} aplicado: ${dados.description}.`));
+  const remover = document.createElement("button");
+  remover.textContent = "remover";
+  remover.onclick = () => {
+    estado.cupom = null; $("cupom").value = ""; ok.hidden = true; desenharCarrinho();
+  };
+  ok.append(remover);
+  ok.hidden = false;
+  desenharCarrinho();
+};
 
 $("busca").addEventListener("input", (evento) => {
   estado.busca = evento.target.value.trim();
@@ -203,8 +508,9 @@ $("fechar").onclick = async () => {
         customer_name: nome,
         customer_phone: $("telefone").value.trim(),
         notes: $("obs").value.trim(),
-        items: [...estado.carrinho.values()].map(({ produto, quantidade }) => ({
-          product_id: produto.id, quantity: quantidade,
+        coupon_code: estado.cupom ? estado.cupom.code : "",
+        items: [...estado.carrinho.values()].map(({ produto, tamanho, quantidade }) => ({
+          product_id: produto.id, quantity: quantidade, size: tamanho,
         })),
       }),
     });
