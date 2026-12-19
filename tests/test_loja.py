@@ -115,7 +115,11 @@ def test_criar_pedido_baixa_estoque_e_monta_whatsapp(client):
     assert response.status_code == 201
     pedido = response.json()
     assert pedido["status"] == "novo"
-    assert pedido["total"] == round(2 * camiseta["price"] + bone["price"], 2)
+    # Subtotal abaixo de R$ 199: entra o frete fixo de R$ 19,90.
+    assert pedido["subtotal"] == round(2 * camiseta["price"] + bone["price"], 2)
+    assert pedido["shipping"] == 19.90
+    assert pedido["total"] == round(pedido["subtotal"] + 19.90, 2)
+    assert "Frete: R$ 19,90" in pedido["whatsapp_message"]
     assert "Pedido" not in pedido["whatsapp_message"]  # mensagem é do cliente
     assert f"pedido #{pedido['id']}" in pedido["whatsapp_message"]
     assert "2x Camiseta básica algodão branca" in pedido["whatsapp_message"]
@@ -389,3 +393,100 @@ def test_crud_produto_com_foto(client, auth_headers):
     )
     assert sem_foto.status_code == 201
     assert sem_foto.json()["image_url"] == ""
+
+
+# -- Cupom, frete, tamanhos e destaques ------------------------------------
+
+
+def test_cupom_valido_e_invalido(client):
+    ok = client.post("/api/coupons/validate", json={"code": "bemvindo10"})
+    assert ok.status_code == 200
+    assert ok.json() == {
+        "code": "BEMVINDO10",
+        "percent": 10,
+        "description": "10% de desconto",
+    }
+    assert client.post("/api/coupons/validate", json={"code": "XYZ"}).status_code == 422
+
+    camiseta = primeiro_produto(client)
+    invalido = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Maria",
+            "coupon_code": "XYZ",
+            "items": [{"product_id": camiseta["id"], "quantity": 1}],
+        },
+    )
+    assert invalido.status_code == 422
+
+
+def test_pedido_com_cupom_e_frete_gratis(client):
+    jaqueta = primeiro_produto(client, "jaqueta")  # R$ 199,90
+    response = client.post(
+        "/api/orders",
+        json={
+            "customer_name": "Maria",
+            "coupon_code": "BEMVINDO10",
+            "items": [{"product_id": jaqueta["id"], "quantity": 1, "size": "M"}],
+        },
+    )
+    assert response.status_code == 201
+    pedido = response.json()
+    assert pedido["subtotal"] == 199.90
+    assert pedido["discount"] == 19.99
+    # 199,90 - 19,99 = 179,91 < 199: frete cobrado mesmo com cupom.
+    assert pedido["shipping"] == 19.90
+    assert pedido["total"] == round(199.90 - 19.99 + 19.90, 2)
+    assert "Cupom BEMVINDO10: -R$ 19,99" in pedido["whatsapp_message"]
+    assert "(tam. M)" in pedido["whatsapp_message"]
+    assert pedido["items"][0]["size"] == "M"
+
+
+def test_frete_gratis_acima_de_199(client):
+    jaqueta = primeiro_produto(client, "jaqueta")
+    bone = primeiro_produto(client, "bone")
+    pedido = criar_pedido(
+        client,
+        [
+            {"product_id": jaqueta["id"], "quantity": 1},
+            {"product_id": bone["id"], "quantity": 1},
+        ],
+    ).json()
+    assert pedido["subtotal"] == round(199.90 + 49.90, 2)
+    assert pedido["shipping"] == 0
+    assert pedido["total"] == pedido["subtotal"]
+    assert "Frete: grátis" in pedido["whatsapp_message"]
+
+
+def test_tamanho_invalido_422_e_mesmo_produto_tamanhos_diferentes(client):
+    camiseta = primeiro_produto(client)
+    assert camiseta["sizes"] == ["P", "M", "G", "GG"]
+    ruim = criar_pedido(
+        client, [{"product_id": camiseta["id"], "quantity": 1, "size": "XG"}]
+    )
+    assert ruim.status_code == 422
+
+    pedido = criar_pedido(
+        client,
+        [
+            {"product_id": camiseta["id"], "quantity": 1, "size": "P"},
+            {"product_id": camiseta["id"], "quantity": 2, "size": "M"},
+        ],
+    ).json()
+    assert [(i["size"], i["quantity"]) for i in pedido["items"]] == [("P", 1), ("M", 2)]
+    depois = client.get(f"/api/products/{camiseta['id']}").json()
+    assert depois["stock"] == camiseta["stock"] - 3
+
+
+def test_destaques_novo_e_promocao_no_catalogo(client):
+    produtos = client.get("/api/products").json()
+    destaques = [p for p in produtos if p["featured"]]
+    assert len(destaques) >= 4
+    assert any(p["is_new"] for p in produtos)
+    promo = [p for p in produtos if p["old_price"]]
+    assert promo and all(p["discount_percent"] > 0 for p in promo)
+    estampada = primeiro_produto(client, "estampada")
+    assert estampada["old_price"] == 79.90
+    assert estampada["discount_percent"] == 25
+    bone = primeiro_produto(client, "bone")
+    assert bone["sizes"] == ["Único"]
