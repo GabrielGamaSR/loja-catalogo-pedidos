@@ -490,3 +490,13 @@ def test_destaques_novo_e_promocao_no_catalogo(client):
     assert estampada["discount_percent"] == 25
     bone = primeiro_produto(client, "bone")
     assert bone["sizes"] == ["Único"]
+
+
+def test_banners_do_carrossel_servidos(client):
+    pagina = client.get("/demo")
+    assert pagina.status_code == 200
+    for nome in ("banner-verao.jpg", "banner-vestidos.jpg", "banner-jeans.jpg"):
+        assert f"/static/banners/{nome}" in pagina.text
+        imagem = client.get(f"/static/banners/{nome}")
+        assert imagem.status_code == 200
+        assert imagem.headers["content-type"].startswith("image/jpeg")

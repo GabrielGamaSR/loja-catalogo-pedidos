@@ -33,7 +33,9 @@ pelo WhatsApp.
   "Calça") e filtro por categoria; produto inativo ou esgotado não pode ser
   pedido.
 - **Página da loja** em `/` e `/demo`: vitrine responsiva em português com
-  banner de promoções, seção **Em destaque**, selo "novo", preço antigo
+  **carrossel de banners** no topo (3 campanhas passando sozinhas a cada 5s,
+  com setas, bolinhas, pausa no hover/toque e swipe no celular), selos de
+  frete/cupom, seção **Em destaque**, selo "novo", preço antigo
   riscado com % de desconto e animações suaves (cards entrando em cascata,
   hover com elevação/zoom, item voando para o contador do carrinho; tudo
   respeitando `prefers-reduced-motion`). Clicar na foto abre o **detalhe do
@@ -157,6 +159,7 @@ app/
     demo.html   # página da loja com carrinho
     admin.html  # painel de gestão
     produtos/   # fotos das peças da demonstração
+    banners/    # banners do carrossel da vitrine
 tests/
   test_loja.py  # catálogo, pedidos, estoque, status e autenticação
 ```
