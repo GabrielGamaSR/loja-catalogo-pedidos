@@ -35,6 +35,12 @@ class Product(Base):
     name: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text, default="")
     price_cents: Mapped[int] = mapped_column(Integer)
+    # Preço antigo (riscado) quando há promoção; NULL = sem promoção.
+    old_price_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_new: Mapped[bool] = mapped_column(Boolean, default=False)
+    featured: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Tamanhos separados por vírgula (ex.: "P,M,G,GG"); vazio = tamanho único.
+    sizes: Mapped[str] = mapped_column(String(120), default="")
     category: Mapped[str] = mapped_column(String(80), default="Geral")
     # URL ou caminho da foto (ex.: /static/produtos/camiseta.jpg); vazio = sem foto.
     image_url: Mapped[str] = mapped_column(String(500), default="")
@@ -51,6 +57,11 @@ class Order(Base):
     customer_phone: Mapped[str] = mapped_column(String(40), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="novo")
+    # total = subtotal - desconto do cupom + frete (tudo em centavos).
+    subtotal_cents: Mapped[int] = mapped_column(Integer, default=0)
+    discount_cents: Mapped[int] = mapped_column(Integer, default=0)
+    shipping_cents: Mapped[int] = mapped_column(Integer, default=0)
+    coupon_code: Mapped[str] = mapped_column(String(40), default="")
     total_cents: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
@@ -75,6 +86,7 @@ class OrderItem(Base):
         ForeignKey("products.id", ondelete="SET NULL"), nullable=True
     )
     product_name: Mapped[str] = mapped_column(String(160))
+    size: Mapped[str] = mapped_column(String(20), default="")
     unit_price_cents: Mapped[int] = mapped_column(Integer)
     quantity: Mapped[int] = mapped_column(Integer)
 
