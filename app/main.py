@@ -39,6 +39,7 @@ from .schemas import (
     ShippingQuoteIn,
     ShippingQuoteOut,
     StatusIn,
+    SuggestionOut,
     TokenOut,
     to_cents,
     to_reais,
@@ -312,6 +313,25 @@ def create_app(database_url: str | None = None) -> FastAPI:
     def admin_page() -> FileResponse:
         return FileResponse(STATIC_DIR / "admin.html")
 
+    @app.get("/produto/{product_id}", include_in_schema=False)
+    def product_page(product_id: int, db: Session = Depends(get_db)) -> Response:
+        product = db.get(Product, product_id)
+        if product is None or not product.active:
+            return Response(
+                content=(
+                    "<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">"
+                    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                    "<title>Produto não encontrado — Horizonte Modas</title></head>"
+                    "<body style=\"font-family:system-ui,sans-serif;padding:32px 16px;"
+                    "text-align:center\"><h1>Produto não encontrado</h1>"
+                    "<p>Essa peça não está mais no catálogo.</p>"
+                    "<p><a href=\"/\">Voltar ao catálogo</a></p></body></html>"
+                ),
+                status_code=404,
+                media_type="text/html",
+            )
+        return FileResponse(STATIC_DIR / "produto.html")
+
     # -- Catálogo público ------------------------------------------------
 
     @app.get("/api/store")
@@ -353,6 +373,57 @@ def create_app(database_url: str | None = None) -> FastAPI:
                 or term in _normalize(p.category)
             ]
         return [product_out(p) for p in products]
+
+    @app.get("/api/products/suggestions", response_model=list[SuggestionOut])
+    def product_suggestions(
+        q: str = Query(default=""),
+        limit: int = Query(default=6, ge=1, le=10),
+        db: Session = Depends(get_db),
+    ) -> list[SuggestionOut]:
+        """Autocomplete da busca: produtos ativos que casam com o termo.
+
+        Sem acento e sem caixa ("calca" acha "Calça"). Quem começa com o
+        termo (nome ou palavra do nome) vem primeiro; depois quem contém
+        o termo no nome, na categoria ou na descrição.
+        """
+        term = _normalize(q.strip())
+        if len(term) < 2:
+            return []
+        products = db.scalars(
+            select(Product)
+            .where(Product.active.is_(True))
+            .order_by(Product.category, Product.name)
+        ).all()
+
+        def rank(product: Product) -> int | None:
+            name = _normalize(product.name)
+            if name.startswith(term) or any(
+                word.startswith(term) for word in name.split()
+            ):
+                return 0
+            if term in name:
+                return 1
+            if term in _normalize(product.category):
+                return 2
+            if term in _normalize(product.description):
+                return 3
+            return None
+
+        ranked = [(rank(p), p) for p in products]
+        matches = sorted(
+            (pair for pair in ranked if pair[0] is not None),
+            key=lambda pair: (pair[0], _normalize(pair[1].name)),
+        )
+        return [
+            SuggestionOut(
+                id=p.id,
+                name=p.name,
+                category=p.category,
+                price=to_reais(p.price_cents),
+                image_url=p.image_url or "",
+            )
+            for _, p in matches[:limit]
+        ]
 
     @app.get("/api/products/{product_id}", response_model=ProductOut)
     def get_product(product_id: int, db: Session = Depends(get_db)) -> ProductOut:

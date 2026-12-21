@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produto — Horizonte Modas</title>
+<script>
+  // Tema: preferência salva no navegador; sem ela, vale a do sistema.
+  (function () {
+    var salvo = null;
+    try { salvo = localStorage.getItem("horizonte-tema"); } catch (e) {}
+    var escuro = salvo ? salvo === "escuro"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    document.documentElement.dataset.tema = escuro ? "escuro" : "claro";
+  })();
+</script>
+<style>
+  :root { --verde:#128c4a; --verde-escuro:#0b6b38; --fundo:#f4f6f4; --cartao:#fff; --texto:#1c2b21; --cinza:#5b6b60; --borda:#dde5dd; --promo:#c62828; --preco:#0b6b38; --desabilitado:#b9c6bb; --hover-suave:#eef4ee; --foto-fundo:#e8ece8; --esqueleto:#e3eae3; --esqueleto-brilho:#f2f6f2; color-scheme:light; }
+  :root[data-tema="escuro"] { --fundo:#101613; --cartao:#1a221d; --texto:#e9f1eb; --cinza:#a9bbae; --borda:#2d3b31; --promo:#ff9d94; --preco:#5fd68b; --desabilitado:#3a4a3f; --hover-suave:#232e27; --foto-fundo:#232e27; --esqueleto:#232e27; --esqueleto-brilho:#2e3d33; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  html, body { overflow-x:clip; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--texto); transition:background-color .25s, color .25s; }
+  img { max-width:100%; }
+  header { background:linear-gradient(120deg,var(--verde-escuro),var(--verde) 60%,#1db954); color:#fff; padding:22px 16px 18px; }
+  header .banner { max-width:1080px; margin:0 auto; position:relative; }
+  header h1 { margin:0 0 4px; font-size:1.6rem; }
+  header h1 a { color:#fff; text-decoration:none; }
+  header p { margin:0; opacity:.94; font-size:.95rem; }
+  .tema-botao { position:absolute; top:0; right:0; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.45); color:#fff; padding:6px 14px; border-radius:999px; font-size:.85rem; font-weight:600; cursor:pointer; transition:background .2s, transform .15s; }
+  .tema-botao:hover { background:rgba(255,255,255,.3); }
+  .tema-botao:active { transform:scale(.97); }
+  @media (max-width:640px){ header h1 { padding-right:118px; } }
+  main { max-width:1080px; width:100%; margin:0 auto; padding:16px; }
+  .voltar { display:inline-block; color:var(--preco); font-weight:600; text-decoration:none; margin:4px 0 14px; }
+  .voltar:hover { text-decoration:underline; }
+  .produto-detalhe { background:var(--cartao); border:1px solid var(--borda); border-radius:16px; overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); transition:background-color .25s, border-color .25s; }
+  @media (max-width:720px){ .produto-detalhe{ grid-template-columns:minmax(0,1fr); } }
+  .foto-caixa { position:relative; background:var(--foto-fundo); }
+  .foto-caixa .foto { width:100%; height:100%; min-height:320px; max-height:640px; object-fit:cover; display:block; }
+  .selo { position:absolute; top:12px; left:12px; color:#fff; font-size:.75rem; font-weight:700; padding:4px 10px; border-radius:999px; letter-spacing:.03em; }
+  .selo.novo { background:var(--verde); }
+  .selo.off { background:#c62828; left:auto; right:12px; }
+  .detalhe-corpo { padding:24px; display:flex; flex-direction:column; gap:10px; align-items:flex-start; }
+  .categoria { color:var(--cinza); font-size:.82rem; text-transform:uppercase; letter-spacing:.05em; }
+  .detalhe-corpo h2 { margin:0; font-size:1.7rem; line-height:1.2; }
+  .descricao { color:var(--cinza); line-height:1.55; margin:0; }
+  .preco-antigo { color:var(--cinza); text-decoration:line-through; font-size:1.05rem; margin-right:8px; }
+  .preco { font-size:1.9rem; font-weight:700; color:var(--preco); }
+  .estoque { font-size:.9rem; color:var(--cinza); }
+  .rotulo { font-weight:600; font-size:.95rem; margin-top:6px; }
+  .tamanhos { display:flex; gap:8px; flex-wrap:wrap; }
+  .tamanho { border:1px solid var(--borda); background:var(--cartao); color:var(--texto); padding:9px 16px; border-radius:8px; cursor:pointer; font-size:1rem; transition:background .18s,color .18s,border-color .18s; }
+  .tamanho:hover { background:var(--hover-suave); }
+  .tamanho.ativo { background:var(--verde); border-color:var(--verde); color:#fff; font-weight:700; }
+  .qtd-linha { display:flex; align-items:center; gap:12px; }
+  .qtd { display:flex; align-items:center; gap:8px; }
+  .qtd button { width:32px; height:32px; border-radius:50%; border:1px solid var(--borda); background:var(--cartao); color:var(--texto); cursor:pointer; font-size:1.05rem; transition:background .15s, transform .15s; }
+  .qtd button:hover { background:var(--hover-suave); }
+  .qtd button:active { transform:scale(.9); }
+  button.adicionar { width:100%; background:var(--verde); color:#fff; border:0; padding:14px; border-radius:8px; cursor:pointer; font-size:1.05rem; font-weight:700; transition:background .2s, transform .15s; }
+  button.adicionar:hover:not(:disabled) { background:var(--verde-escuro); }
+  button.adicionar:active:not(:disabled) { transform:scale(.98); }
+  button.adicionar.adicionado { background:var(--verde-escuro); }
+  button.adicionar:disabled { background:var(--desabilitado); cursor:not-allowed; }
+  .ver-carrinho { display:none; width:100%; text-align:center; border:1px solid var(--verde); color:var(--preco); padding:12px; border-radius:8px; font-weight:700; text-decoration:none; transition:background .2s,color .2s; }
+  .ver-carrinho:hover { background:var(--verde); color:#fff; }
+  .ver-carrinho.visivel { display:block; }
+  .vantagens { color:var(--cinza); font-size:.9rem; line-height:1.7; margin:4px 0 0; padding-left:18px; }
+  /* Skeleton loading */
+  .esqueleto .bloco { border-radius:8px; background:linear-gradient(100deg,var(--esqueleto) 40%,var(--esqueleto-brilho) 50%,var(--esqueleto) 60%); background-size:200% 100%; animation:brilho 1.3s ease-in-out infinite; }
+  .esqueleto .bloco-foto { min-height:420px; border-radius:0; }
+  .esqueleto .bloco-linha { height:16px; width:100%; }
+  .esqueleto .bloco-linha.curta { width:55%; }
+  .esqueleto .bloco-titulo { height:32px; width:80%; }
+  .esqueleto .bloco-botao { height:50px; width:100%; }
+  @keyframes brilho { from { background-position:120% 0; } to { background-position:-80% 0; } }
+  /* Relacionados */
+  h2.secao { font-size:1.15rem; margin:28px 0 12px; }
+  .relacionados { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr)); gap:12px; }
+  .relacionado { background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:6px; color:inherit; text-decoration:none; transition:transform .25s, box-shadow .25s, background-color .25s; }
+  .relacionado:hover { transform:translateY(-4px); box-shadow:0 10px 24px rgba(20,60,35,.14); }
+  .relacionado img { width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:8px; background:var(--foto-fundo); }
+  .relacionado h3 { margin:0; font-size:.98rem; }
+  .relacionado .preco { font-size:1.1rem; }
+  .vazio { color:var(--cinza); padding:24px 0; }
+  footer { max-width:1080px; width:100%; margin:8px auto 0; padding:0 16px 32px; }
+  .confianca { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px; background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:18px; margin-top:28px; }
+  .confianca div { text-align:center; padding:4px 8px; }
+  .confianca .icone { font-size:1.5rem; display:block; margin-bottom:6px; }
+  .confianca strong { display:block; font-size:.95rem; margin-bottom:3px; }
+  .confianca span:last-child { color:var(--cinza); font-size:.85rem; line-height:1.45; }
+  .rodape-fim { text-align:center; color:var(--cinza); font-size:.85rem; margin-top:16px; line-height:1.6; }
+  .rodape-fim a { color:var(--preco); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="banner">
+    <button class="tema-botao" id="alternar-tema" type="button" aria-label="Alternar modo escuro">Modo escuro</button>
+    <h1><a href="/">Horizonte Modas</a></h1>
+    <p>Escolha o tamanho e adicione ao carrinho.</p>
+  </div>
+</header>
+<main>
+  <a class="voltar" href="/">← Voltar ao catálogo</a>
+  <div id="conteudo" aria-busy="true"></div>
+  <div id="bloco-relacionados" hidden>
+    <h2 class="secao">Você também pode gostar</h2>
+    <div class="relacionados" id="relacionados"></div>
+  </div>
+</main>
+<footer>
+  <div class="confianca">
+    <div><span class="icone" aria-hidden="true">↩️</span><strong>Troca fácil</strong><span>Troque tamanho ou peça em até 30 dias, combinando pelo WhatsApp.</span></div>
+    <div><span class="icone" aria-hidden="true">💳</span><strong>Pagamento combinado</strong><span>Pix ou cartão combinados com a loja na conversa, sem pagar nada nesta página.</span></div>
+    <div><span class="icone" aria-hidden="true">🚚</span><strong>Entrega para todo o Brasil</strong><span>Frete calculado pelo seu CEP e grátis acima de R$ 199.</span></div>
+    <div><span class="icone" aria-hidden="true">💬</span><strong>Atendimento no WhatsApp</strong><span>Tire dúvidas de tamanho e prazo direto com a loja.</span></div>
+  </div>
+  <p class="rodape-fim">Horizonte Modas — loja fictícia de demonstração, sem CNPJ nem endereço reais.<br>
+  <a href="/">Catálogo</a> · <a href="/admin">Área da loja</a></p>
+</footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const produtoId = Number(location.pathname.split("/").filter(Boolean).pop());
+
+/* Tema claro/escuro (mesma preferência do catálogo) */
+function aplicarRotuloTema() {
+  const escuro = document.documentElement.dataset.tema === "escuro";
+  $("alternar-tema").textContent = escuro ? "☀️ Modo claro" : "🌙 Modo escuro";
+}
+$("alternar-tema").onclick = () => {
+  const novo = document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro";
+  document.documentElement.dataset.tema = novo;
+  try { localStorage.setItem("horizonte-tema", novo); } catch (e) {}
+  aplicarRotuloTema();
+};
+aplicarRotuloTema();
+
+/* Carrinho compartilhado com o catálogo (localStorage) */
+function lerCarrinho() {
+  try { return JSON.parse(localStorage.getItem("horizonte-carrinho-v1") || "[]"); }
+  catch (e) { return []; }
+}
+function salvarCarrinho(itens) {
+  try { localStorage.setItem("horizonte-carrinho-v1", JSON.stringify(itens)); } catch (e) {}
+}
+function adicionarAoCarrinho(produto, tamanho, quantidade) {
+  const itens = lerCarrinho();
+  const jaNoCarrinho = itens
+    .filter((item) => item.produto.id === produto.id)
+    .reduce((soma, item) => soma + item.quantidade, 0);
+  const adicionar = Math.min(quantidade, produto.stock - jaNoCarrinho);
+  if (adicionar <= 0) return 0;
+  const existente = itens.find(
+    (item) => item.produto.id === produto.id && item.tamanho === tamanho);
+  if (existente) {
+    existente.produto = produto;
+    existente.quantidade += adicionar;
+  } else {
+    itens.push({ produto, tamanho, quantidade: adicionar });
+  }
+  salvarCarrinho(itens);
+  return adicionar;
+}
+
+function mostrarEsqueleto() {
+  const caixa = document.createElement("div");
+  caixa.className = "produto-detalhe esqueleto";
+  caixa.setAttribute("aria-hidden", "true");
+  const foto = document.createElement("div");
+  foto.className = "bloco bloco-foto";
+  const corpo = document.createElement("div");
+  corpo.className = "detalhe-corpo";
+  ["bloco bloco-linha curta", "bloco bloco-titulo", "bloco bloco-linha",
+   "bloco bloco-linha curta", "bloco bloco-botao"].forEach((classe) => {
+    const bloco = document.createElement("div");
+    bloco.className = classe;
+    corpo.append(bloco);
+  });
+  caixa.append(foto, corpo);
+  $("conteudo").replaceChildren(caixa);
+}
+
+function desenharProduto(p) {
+  document.title = p.name + " — Horizonte Modas";
+  let tamanho = p.sizes.includes("M") ? "M" : (p.sizes[0] || "");
+  let quantidade = 1;
+
+  const caixa = document.createElement("article");
+  caixa.className = "produto-detalhe";
+
+  const caixaFoto = document.createElement("div");
+  caixaFoto.className = "foto-caixa";
+  if (p.image_url) {
+    const foto = document.createElement("img");
+    foto.className = "foto"; foto.src = p.image_url; foto.alt = p.name;
+    caixaFoto.append(foto);
+  }
+  if (p.is_new) {
+    const selo = document.createElement("span");
+    selo.className = "selo novo"; selo.textContent = "NOVO"; caixaFoto.append(selo);
+  }
+  if (p.discount_percent) {
+    const selo = document.createElement("span");
+    selo.className = "selo off"; selo.textContent = "-" + p.discount_percent + "%";
+    caixaFoto.append(selo);
+  }
+  caixa.append(caixaFoto);
+
+  const corpo = document.createElement("div");
+  corpo.className = "detalhe-corpo";
+  const categoria = document.createElement("span");
+  categoria.className = "categoria"; categoria.textContent = p.category;
+  const nome = document.createElement("h2"); nome.textContent = p.name;
+  const descricao = document.createElement("p");
+  descricao.className = "descricao"; descricao.textContent = p.description;
+  const preco = document.createElement("div");
+  if (p.old_price) {
+    const antigo = document.createElement("span");
+    antigo.className = "preco-antigo"; antigo.textContent = brl(p.old_price);
+    preco.append(antigo);
+  }
+  const atual = document.createElement("span");
+  atual.className = "preco"; atual.textContent = brl(p.price);
+  preco.append(atual);
+  corpo.append(categoria, nome, descricao, preco);
+
+  if (p.sizes.length) {
+    const rotulo = document.createElement("span");
+    rotulo.className = "rotulo"; rotulo.textContent = "Tamanho:";
+    const caixaTamanhos = document.createElement("div");
+    caixaTamanhos.className = "tamanhos";
+    p.sizes.forEach((tam) => {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "tamanho" + (tam === tamanho ? " ativo" : "");
+      botao.textContent = tam;
+      botao.setAttribute("aria-pressed", tam === tamanho ? "true" : "false");
+      botao.onclick = () => {
+        tamanho = tam;
+        caixaTamanhos.querySelectorAll(".tamanho").forEach((b) => {
+          b.classList.toggle("ativo", b.textContent === tam);
+          b.setAttribute("aria-pressed", b.textContent === tam ? "true" : "false");
+        });
+      };
+      caixaTamanhos.append(botao);
+    });
+    corpo.append(rotulo, caixaTamanhos);
+  }
+
+  const linhaQtd = document.createElement("div");
+  linhaQtd.className = "qtd-linha";
+  const rotuloQtd = document.createElement("span");
+  rotuloQtd.className = "rotulo"; rotuloQtd.textContent = "Quantidade:";
+  const qtd = document.createElement("span"); qtd.className = "qtd";
+  const menos = document.createElement("button");
+  menos.type = "button"; menos.textContent = "−"; menos.setAttribute("aria-label", "Diminuir quantidade");
+  const numero = document.createElement("span"); numero.textContent = "1";
+  const mais = document.createElement("button");
+  mais.type = "button"; mais.textContent = "+"; mais.setAttribute("aria-label", "Aumentar quantidade");
+  menos.onclick = () => { quantidade = Math.max(1, quantidade - 1); numero.textContent = quantidade; };
+  mais.onclick = () => { quantidade = Math.min(Math.max(p.stock, 1), quantidade + 1); numero.textContent = quantidade; };
+  qtd.append(menos, numero, mais);
+  linhaQtd.append(rotuloQtd, qtd);
+
+  const estoque = document.createElement("div");
+  estoque.className = "estoque";
+  estoque.textContent = p.available ? `${p.stock} em estoque` : "Esgotado no momento";
+
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = "adicionar";
+  botao.textContent = p.available ? "Adicionar ao carrinho" : "Esgotado";
+  botao.disabled = !p.available;
+
+  const verCarrinho = document.createElement("a");
+  verCarrinho.className = "ver-carrinho";
+  verCarrinho.href = "/#carrinho-caixa";
+  verCarrinho.textContent = "Ver carrinho e fechar pedido";
+
+  botao.onclick = () => {
+    const adicionados = adicionarAoCarrinho(p, tamanho, quantidade);
+    if (!adicionados) {
+      botao.textContent = "Você já pegou todo o estoque";
+      setTimeout(() => { botao.textContent = "Adicionar ao carrinho"; }, 1600);
+      return;
+    }
+    botao.textContent = "Adicionado ✓";
+    botao.classList.add("adicionado");
+    verCarrinho.classList.add("visivel");
+    setTimeout(() => {
+      botao.textContent = "Adicionar ao carrinho";
+      botao.classList.remove("adicionado");
+    }, 1400);
+  };
+
+  const vantagens = document.createElement("ul");
+  vantagens.className = "vantagens";
+  ["Frete grátis acima de R$ 199 (calculado pelo CEP no carrinho)",
+   "Cupom BEMVINDO10 = 10% off na primeira compra",
+   "Troca de tamanho em até 30 dias"].forEach((texto) => {
+    const item = document.createElement("li");
+    item.textContent = texto;
+    vantagens.append(item);
+  });
+
+  corpo.append(linhaQtd, estoque, botao, verCarrinho, vantagens);
+  caixa.append(corpo);
+  $("conteudo").replaceChildren(caixa);
+}
+
+async function desenharRelacionados(p) {
+  try {
+    const lista = await (await fetch(
+      "/api/products?category=" + encodeURIComponent(p.category))).json();
+    const outros = lista.filter((item) => item.id !== p.id).slice(0, 4);
+    if (!outros.length) return;
+    const caixa = $("relacionados");
+    caixa.replaceChildren();
+    outros.forEach((item) => {
+      const card = document.createElement("a");
+      card.className = "relacionado";
+      card.href = "/produto/" + item.id;
+      if (item.image_url) {
+        const foto = document.createElement("img");
+        foto.src = item.image_url; foto.alt = item.name; foto.loading = "lazy";
+        card.append(foto);
+      }
+      const nome = document.createElement("h3"); nome.textContent = item.name;
+      const preco = document.createElement("span");
+      preco.className = "preco"; preco.textContent = brl(item.price);
+      card.append(nome, preco);
+      caixa.append(card);
+    });
+    $("bloco-relacionados").hidden = false;
+  } catch (e) { /* relacionados são opcionais */ }
+}
+
+async function carregar() {
+  mostrarEsqueleto();
+  try {
+    const resposta = await fetch("/api/products/" + produtoId);
+    if (!resposta.ok) throw new Error("não encontrado");
+    const produto = await resposta.json();
+    $("conteudo").setAttribute("aria-busy", "false");
+    desenharProduto(produto);
+    desenharRelacionados(produto);
+  } catch (e) {
+    $("conteudo").setAttribute("aria-busy", "false");
+    const aviso = document.createElement("p");
+    aviso.className = "vazio";
+    aviso.textContent = "Produto não encontrado. Ele pode ter saído do catálogo.";
+    $("conteudo").replaceChildren(aviso);
+  }
+}
+carregar();
+</script>
+</body>
+</html>

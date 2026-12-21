@@ -73,6 +73,16 @@ class ProductOut(BaseModel):
     available: bool
 
 
+class SuggestionOut(BaseModel):
+    """Sugestão da busca (autocomplete): só o que o dropdown mostra."""
+
+    id: int
+    name: str
+    category: str
+    price: float
+    image_url: str
+
+
 class OrderItemIn(BaseModel):
     product_id: int
     quantity: int = Field(ge=1, le=999)

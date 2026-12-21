@@ -615,3 +615,103 @@ def test_pedido_frete_gratis_com_cep(client):
     assert "Frete: grátis (CEP 38440-264, prazo de 2 a 3 dias úteis)" in (
         pedido["whatsapp_message"]
     )
+
+
+# -- Página do produto, sugestões, tema, skeleton e rodapé -------------------
+
+
+def test_pagina_do_produto(client):
+    produto = primeiro_produto(client)
+    pagina = client.get(f"/produto/{produto['id']}")
+    assert pagina.status_code == 200
+    assert "text/html" in pagina.headers["content-type"]
+    # A página busca o produto na API e volta para o catálogo.
+    assert "/api/products/" in pagina.text
+    assert "Voltar ao catálogo" in pagina.text
+    assert "Adicionar ao carrinho" in pagina.text
+    # Inexistente responde 404 em HTML (não JSON) com link de volta.
+    faltando = client.get("/produto/999999")
+    assert faltando.status_code == 404
+    assert "text/html" in faltando.headers["content-type"]
+    assert "Produto não encontrado" in faltando.text
+
+
+def test_pagina_do_produto_inativo_404(client, auth_headers):
+    produto = primeiro_produto(client)
+    client.put(
+        f"/api/admin/products/{produto['id']}",
+        json={**produto, "active": False},
+        headers=auth_headers,
+    )
+    assert client.get(f"/produto/{produto['id']}").status_code == 404
+
+
+def test_sugestoes_da_busca(client):
+    sugestoes = client.get(
+        "/api/products/suggestions", params={"q": "calca"}
+    ).json()
+    assert [s["name"] for s in sugestoes] == [
+        "Calça de sarja bege",
+        "Calça jeans skinny azul",
+        "Calça legging preta",
+    ]
+    assert all(
+        set(s) == {"id", "name", "category", "price", "image_url"}
+        for s in sugestoes
+    )
+    # Termo curto ou vazio não sugere nada; limite é respeitado.
+    assert client.get("/api/products/suggestions", params={"q": "c"}).json() == []
+    assert client.get("/api/products/suggestions").json() == []
+    duas = client.get(
+        "/api/products/suggestions", params={"q": "ca", "limit": 2}
+    ).json()
+    assert len(duas) == 2
+    # Sem casamento, lista vazia (não erro).
+    assert (
+        client.get(
+            "/api/products/suggestions", params={"q": "xyz-inexistente"}
+        ).json()
+        == []
+    )
+
+
+def test_sugestoes_ignoram_inativo(client, auth_headers):
+    produto = primeiro_produto(client, "vestido floral")
+    client.put(
+        f"/api/admin/products/{produto['id']}",
+        json={**produto, "active": False},
+        headers=auth_headers,
+    )
+    ids = [
+        s["id"]
+        for s in client.get(
+            "/api/products/suggestions", params={"q": "vestido"}
+        ).json()
+    ]
+    assert produto["id"] not in ids
+
+
+def test_catalogo_tem_sugestoes_tema_skeleton_e_rodape(client):
+    pagina = client.get("/").text
+    # Sugestões ligadas ao endpoint, card linkando para a página do produto.
+    assert "/api/products/suggestions" in pagina
+    assert '"/produto/" + p.id' in pagina
+    # Modo escuro com preferência salva e padrão do sistema.
+    assert "horizonte-tema" in pagina
+    assert "prefers-color-scheme: dark" in pagina
+    assert 'data-tema="escuro"' in pagina
+    # Skeleton enquanto o catálogo carrega.
+    assert "mostrarEsqueletos" in pagina
+    assert "esqueleto" in pagina
+    # Avaliações fictícias identificadas e rodapé de confiança sem CNPJ real.
+    assert "Quem comprou, aprovou" in pagina
+    assert "loja fictícia" in pagina
+    assert "Troca fácil" in pagina
+    assert "Entrega para todo o Brasil" in pagina
+    # Carrinho persiste entre catálogo e página do produto.
+    assert "horizonte-carrinho-v1" in pagina
+    produto = primeiro_produto(client)
+    pagina_produto = client.get(f"/produto/{produto['id']}").text
+    assert "horizonte-carrinho-v1" in pagina_produto
+    assert "horizonte-tema" in pagina_produto
+    assert "mostrarEsqueleto" in pagina_produto
