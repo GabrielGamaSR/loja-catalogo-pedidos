@@ -21,26 +21,33 @@ peças de exemplo, para funcionar de cara. Sem pagamento online: o
 pagamento é combinado com a loja na conversa, como acontece hoje na venda
 pelo WhatsApp.
 
-![Catálogo da Horizonte Modas com fotos e preços](docs/screenshots/catalogo.jpg)
+![Catálogo da Horizonte Modas com fotos e preços](docs/screenshots/catalogo-v2.jpg)
 
-| Carrinho montado, pronto para fechar pelo WhatsApp |
-| --- |
-| ![Carrinho com dois itens e total](docs/screenshots/carrinho.jpg) |
+| Página do produto | Modo escuro | Carrinho montado |
+| --- | --- | --- |
+| ![Página do produto com tamanhos e preço](docs/screenshots/produto.jpg) | ![Catálogo em modo escuro](docs/screenshots/catalogo-escuro.jpg) | ![Carrinho com dois itens e total](docs/screenshots/carrinho.jpg) |
 
 ## O que funciona hoje
 
 - **Catálogo público** com foto de cada peça, busca (sem acento: "calca" acha
-  "Calça") e filtro por categoria; produto inativo ou esgotado não pode ser
-  pedido.
+  "Calça") com **sugestões ao digitar** (foto, nome, categoria e preço, com
+  navegação por teclado) e filtro por categoria; produto inativo ou esgotado
+  não pode ser pedido.
 - **Página da loja** em `/` e `/demo`: vitrine responsiva em português com
   **carrossel de banners** no topo (3 campanhas passando sozinhas a cada 5s,
   com setas, bolinhas, pausa no hover/toque e swipe no celular), selos de
   frete/cupom, seção **Em destaque**, selo "novo", preço antigo
   riscado com % de desconto e animações suaves (cards entrando em cascata,
   hover com elevação/zoom, item voando para o contador do carrinho; tudo
-  respeitando `prefers-reduced-motion`). Clicar na foto abre o **detalhe do
-  produto** com tamanhos (P/M/G…, acessório é tamanho único) e quantidade;
-  o carrinho separa o mesmo produto por tamanho.
+  respeitando `prefers-reduced-motion`). Clicar numa peça abre a **página do
+  produto** (`/produto/{id}`) com foto grande, descrição, tamanhos
+  (P/M/G…, acessório é tamanho único), quantidade, estoque e produtos
+  relacionados; o carrinho separa o mesmo produto por tamanho e **persiste
+  no navegador** (carrinho e cupom sobrevivem à troca de página e ao
+  recarregar). A vitrine tem ainda **modo escuro** (segue a preferência do
+  sistema e guarda a escolha do visitante), **skeleton loading** enquanto o
+  catálogo carrega, seção de **avaliações fictícias** de demonstração e
+  **rodapé de confiança** (troca, pagamento, entrega e atendimento).
 - **Cupom e frete validados no servidor**: cupom `BEMVINDO10` dá 10% no
   subtotal. O carrinho tem **calculadora de frete por CEP**: campo com
   máscara e botão "Calcular frete" cotam no servidor (`POST
@@ -84,7 +91,8 @@ Para o painel funcionar, defina as variáveis de administrador (abaixo)
 antes de subir o servidor. Sem elas, a loja e os pedidos funcionam, mas o
 login responde `503`.
 
-Testes:
+Testes (37 testes automatizados cobrindo catálogo, sugestões, página do
+produto, pedidos, estoque, cupom, frete, status e autenticação):
 
 ```bash
 python -m pytest -v
@@ -122,9 +130,11 @@ Públicos:
 | --- | --- |
 | `GET /health` | Saúde do serviço. |
 | `GET /` e `GET /demo` | Página da loja. |
+| `GET /produto/{id}` | Página do produto (foto grande, tamanhos, relacionados); produto inexistente ou inativo responde `404`. |
 | `GET /admin` | Painel de gestão (login na própria página). |
 | `GET /api/store` | Nome da loja, número de WhatsApp e categorias. |
 | `GET /api/products?search=&category=` | Catálogo (só produtos ativos). |
+| `GET /api/products/suggestions?q=&limit=` | Sugestões para a busca (sem acento/caixa, só ativos; termo com menos de 2 letras devolve lista vazia). |
 | `GET /api/products/{id}` | Um produto do catálogo. |
 | `POST /api/coupons/validate` | Valida um cupom e devolve o % de desconto. |
 | `POST /api/shipping/quote` | Cota o frete pelo CEP (`cep`, `subtotal`, `coupon_code`): região, valor, prazo em dias úteis e quanto falta para frete grátis. CEP inválido responde `422`. |
@@ -164,6 +174,7 @@ app/
   database.py   # SQLite por padrão, PostgreSQL via DATABASE_URL
   static/
     demo.html   # página da loja com carrinho
+    produto.html  # página do produto
     admin.html  # painel de gestão
     produtos/   # fotos das peças da demonstração
     banners/    # banners do carrossel da vitrine
